@@ -1,0 +1,17 @@
+[project]
+name = "paperwork-agent"
+version = "0.1.0"
+description = "Reads a paper, compares it with your older one, and drafts the email"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "sarvamai>=0.1.52",   # Sarvam AI models
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]        # lets tests do "from app..."

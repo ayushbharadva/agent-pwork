@@ -1,0 +1,16 @@
+"""One place that creates the Sarvam client, so the key is read only here."""
+
+import os
+
+from sarvamai import SarvamAI
+
+
+def get_api_key() -> str:
+    key = os.environ.get("SARVAM_API_KEY")
+    if not key:
+        raise RuntimeError("SARVAM_API_KEY is missing. Run with: uv run --env-file .env ...")
+    return key
+
+
+def get_client() -> SarvamAI:
+    return SarvamAI(api_subscription_key=get_api_key())
