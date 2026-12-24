@@ -1,0 +1,83 @@
+{
+  "motor": {
+    "old": {
+      "file": "motor_old.pdf",
+      "fields": {
+        "insurer": "Suraksha Motor Insurance",
+        "policy_number": "MH-4471",
+        "premium": 7800,
+        "discount_percent": 20,
+        "expiry_date": "2027-01-12"
+      }
+    },
+    "new": {
+      "file": "motor_new.pdf",
+      "fields": {
+        "insurer": "Suraksha Motor Insurance",
+        "policy_number": "MH-4471",
+        "premium": 9200,
+        "discount_percent": 0,
+        "expiry_date": "2027-01-12"
+      }
+    },
+    "changes": {
+      "premium_change": 1400,
+      "premium_change_percent": 17.9,
+      "discount_removed": true
+    }
+  },
+  "health": {
+    "old": {
+      "file": "health_old.pdf",
+      "fields": {
+        "insurer": "Nilgiri Health Cover",
+        "policy_number": "HL-20815",
+        "premium": 14500,
+        "discount_percent": 5,
+        "expiry_date": "2027-02-28"
+      }
+    },
+    "new": {
+      "file": "health_new.pdf",
+      "fields": {
+        "insurer": "Nilgiri Health Cover",
+        "policy_number": "HL-20815",
+        "premium": 15950,
+        "discount_percent": 5,
+        "expiry_date": "2027-02-28"
+      }
+    },
+    "changes": {
+      "premium_change": 1450,
+      "premium_change_percent": 10.0,
+      "discount_removed": false
+    }
+  },
+  "home": {
+    "old": {
+      "file": "home_old.pdf",
+      "fields": {
+        "insurer": "Gharonda Home Insurance",
+        "policy_number": "HM-3302",
+        "premium": 4200,
+        "discount_percent": 10,
+        "expiry_date": "2027-03-31"
+      }
+    },
+    "new": {
+      "file": "home_new.pdf",
+      "fields": {
+        "insurer": "Gharonda Home Insurance",
+        "policy_number": "HM-3302",
+        "premium": 4200,
+        "discount_percent": 10,
+        "expiry_date": "2027-03-31"
+      }
+    },
+    "changes": {
+      "premium_change": 0,
+      "premium_change_percent": 0.0,
+      "discount_removed": false
+    }
+  }
+}

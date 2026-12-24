@@ -413,7 +413,7 @@ Optional, after the app is live.
 
 For each step: explain the idea with a diagram → build it → run it → commit and push → tick it here.
 
-- [ ] **Phase 0: Setup** (0.1, 0.2, 0.3)
+- [x] **Phase 0: Setup** (0.1, 0.2, 0.3)
 - [ ] **Phase 1: Read a paper** (1.1, 1.2, 1.3, 1.4)
 - [ ] **Phase 2: Compare and draft** (2.1, 2.2, 2.3)
 - [ ] **Phase 3: API and database** (3.1, 3.2, 3.3, 3.4)
