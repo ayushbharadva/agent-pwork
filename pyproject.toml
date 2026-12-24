@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Reads a paper, compares it with your older one, and drafts the email"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "pydantic>=2.10",
     "sarvamai>=0.1.52",   # Sarvam AI models
 ]
 
