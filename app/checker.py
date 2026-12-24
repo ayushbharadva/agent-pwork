@@ -17,6 +17,9 @@ def fields_to_confirm(fields: list[ReadField], limit: float = CONFIDENCE_LIMIT) 
             reasons[field.name] = "not found in the paper"
         elif field.name in invalid:
             reasons[field.name] = "not a valid value"
+        elif field.name == "policy_number" and " " in str(field.value).strip():
+            # Seen in testing: "Your policy HL-20815", read with high confidence.
+            reasons[field.name] = "may include extra words"
         elif field.confidence < limit:
             reasons[field.name] = f"only {field.confidence:.0%} sure"
     return reasons

@@ -31,5 +31,10 @@ def test_missing_value_is_flagged():
     assert fields_to_confirm(fields("premium", None, 0.0)) == {"premium": "not found in the paper"}
 
 
+def test_extra_words_in_the_policy_number_are_flagged():
+    result = fields_to_confirm(fields("policy_number", "Your policy HL-20815", 0.99))
+    assert result == {"policy_number": "may include extra words"}
+
+
 def test_impossible_value_is_flagged_even_when_the_ai_is_sure():
     assert fields_to_confirm(fields("premium", -5, 0.99)) == {"premium": "not a valid value"}
