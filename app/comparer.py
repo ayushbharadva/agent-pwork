@@ -39,13 +39,13 @@ class Changes(BaseModel):
             direction = "up" if self.premium_change > 0 else "down"
             lines.append(
                 f"Premium went {direction} by {rupees(abs(self.premium_change))} "
-                f"({abs(self.premium_change_percent)}%): "
+                f"({percent(abs(self.premium_change_percent))}): "
                 f"from {rupees(self.old_premium)} to {rupees(self.new_premium)}"
             )
         if self.discount_removed:
-            lines.append(f"Discount is missing: it was {self.old_discount:f}%, now it is not applied")
+            lines.append(f"Discount is missing: it was {percent(self.old_discount)}, now it is not applied")
         elif self.new_discount != self.old_discount:
-            lines.append(f"Discount changed: from {self.old_discount:f}% to {self.new_discount:f}%")
+            lines.append(f"Discount changed: from {percent(self.old_discount)} to {percent(self.new_discount)}")
         return lines
 
 
@@ -60,6 +60,11 @@ def compare(old: Policy, new: Policy) -> Changes:
         old_discount=old.discount_percent,
         new_discount=new.discount_percent,
     )
+
+
+def percent(number: Decimal) -> str:
+    """10.0 becomes 10%, and 17.9 stays 17.9%."""
+    return f"{number.normalize():f}%"
 
 
 def rupees(amount: Decimal) -> str:

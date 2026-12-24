@@ -31,6 +31,10 @@ def test_motor_example_in_words():
     ]
 
 
+def test_a_round_percent_has_no_extra_zero():
+    assert compare(*pair("health")).lines() == ["Premium went up by ₹1,450 (10%): from ₹14,500 to ₹15,950"]
+
+
 def test_nothing_changed_needs_no_email():
     changes = compare(*pair("home"))
     assert changes.lines() == []
