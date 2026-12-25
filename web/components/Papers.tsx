@@ -28,7 +28,8 @@ export function Papers({ task, busy, place, onPlace, act }: Props) {
   }, [newId, oldId, task.step, task.status, busy]);
 
   const paper = papers[place.paperId];
-  const locked = busy || !["waiting_for_answer", "waiting_for_approval"].includes(task.status);
+  // After your decision, or after an email went out, the facts cannot change.
+  const locked = busy || !!task.sent_at || !["waiting_for_answer", "waiting_for_approval"].includes(task.status);
   return (
     <section className="band">
       <div className="in">

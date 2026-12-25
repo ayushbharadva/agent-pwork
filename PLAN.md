@@ -104,15 +104,12 @@ sequenceDiagram
     You->>Web: Upload the renewal letter
     Web->>API: Send file
     API->>DB: Save document
-    API->>Queue: Add "read" job
+    Web->>API: Create task
+    API->>Queue: Add job
     API-->>Web: Accepted
     Queue->>Worker: Give job
     Worker->>AI: Read fields, check safety, make vectors
     Worker->>DB: Save fields and vectors
-    You->>Web: Press "Handle this"
-    Web->>API: Create task
-    API->>Queue: Add "plan" job
-    Queue->>Worker: Give job
     Worker->>DB: Find last year's policy
     Worker->>AI: Write the draft
     Worker->>DB: Save state and pause
@@ -120,9 +117,10 @@ sequenceDiagram
     You->>Web: Approve
     Web->>API: Approve draft v1
     API->>DB: Save approval
-    API->>Queue: Add "continue" job
+    API->>Queue: Add job
     Queue->>Worker: Give job
-    Worker->>Tool: Send email with a unique key
+    Worker->>Tool: Send approved email
+    Tool->>DB: Save a unique key, then send
     Tool-->>Worker: Sent
     Worker->>DB: Mark as sent
 ```
@@ -200,8 +198,8 @@ erDiagram
     documents ||--o{ chunks : "is split into"
     documents ||--o{ tasks : "handled by"
     tasks ||--o{ approvals : needs
-    approvals ||--o{ actions : allows
-    tasks ||--o{ follow_ups : schedules
+    approvals ||--o| actions : allows
+    approvals ||--o| follow_ups : schedules
 
     documents {
         int id
@@ -232,6 +230,7 @@ erDiagram
     approvals {
         int task_id
         int draft_version
+        string recipient
         string subject
         string body
         string decision
@@ -241,12 +240,12 @@ erDiagram
         int approval_id
         string unique_key
         string tool
-        json result
+        datetime done_at
     }
     follow_ups {
-        int task_id
+        int approval_id
         datetime run_at
-        string status
+        bool done
     }
 ```
 
@@ -421,7 +420,7 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [x] **Phase 4: Search old papers** (4.1, 4.2, 4.3, 4.4): right paper first for 11 of 12 questions, right answers for 12 of 12
 - [x] **Phase 5: Agent with approval** (5.1, 5.2, 5.3, 5.4): the trick letter is blocked, and a task continues after the server is killed
 - [x] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4): Milestone 2 reached
-- [ ] **Phase 7: Send and follow up** (7.1, 7.2, 7.3, 7.4)
+- [x] **Phase 7: Send and follow up** (7.1, 7.2, 7.3, 7.4): after a crash right after sending, there is still one email
 - [ ] **Phase 8: Test and measure** (8.1, 8.2, 8.3, 8.4)
 - [ ] **Phase 9: Go live** (9.1, 9.2, 9.3, 9.4)
 - [ ] **Phase 10: Extras** (10.1, 10.2, 10.3)

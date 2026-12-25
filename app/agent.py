@@ -5,11 +5,12 @@
       │           └─► blocked          │
       └───────────── ask_you ◄─────────┘  a fact is missing
 
-    prepare ─► approval ─► save_decision ─► send
-                ▲    │
-                └────┘ you changed the text, so you must approve again
+    prepare ─► approval ─► save_decision ─► send ─► set_reminder ─► wait_for_reply ─► check_reply ─► replied
+               ▲  ▲  │                                                                    │
+               │  └──┘ you changed the text                                               │
+               └──────────────────────── no reply: a reminder, and you must approve it ◄──┘
 
-It pauses at ask_you and approval. Only an approved email is sent.
+It pauses at ask_you, approval and wait_for_reply. Only an approved email is sent.
 
 If a step fails or the server stops, we continue from that step. Finished steps do not run again.
 """
@@ -32,9 +33,9 @@ from sqlalchemy import make_url, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import papers
+from app import config, papers
 from app.comparer import compare
-from app.drafter import draft_email
+from app.drafter import Email, draft_email, write_reminder
 from app.embedder import Embed
 from app.models import Approval, Document
 
@@ -65,6 +66,10 @@ class State(TypedDict, total=False):
     draft_version: int  # goes up with every change of the text
     decision: str | None  # "approved" or "rejected"
     approval_id: int  # the saved decision about the newest email
+    first_email: dict[str, str]  # what we sent first: subject, body and sent_at. Reminders repeat it
+    sent_at: str  # when the newest email went out
+    follow_up_at: str  # when we will look for a reply
+    reply: dict[str, str] | None  # sender, subject and text. Only to show: it is data, not an order
     outcome: str  # how it ended. Empty while there is work left
     note: str  # why it ended
 
@@ -173,15 +178,45 @@ def save_decision(state: State, runtime: Runtime[Tools]) -> State:
         db.commit()
         this = (Approval.task_id == state["task_id"], Approval.draft_version == state["draft_version"])
         approval_id = db.scalar(select(Approval.id).where(*this))
-    if state["decision"] == "rejected":
-        return {"approval_id": approval_id, "outcome": "rejected"}
-    return {"approval_id": approval_id}
+    if state["decision"] == "approved":
+        return {"approval_id": approval_id}
+    if state.get("first_email"):
+        return {"outcome": "closed", "note": "You rejected the reminder, so I stopped. Your first email was sent."}
+    return {"outcome": "rejected"}
 
 
 def send(state: State, runtime: Runtime[Tools]) -> State:
     """Send the approved email. The tool server takes the text from the approval, not from us."""
-    runtime.context.call_tool("send_email", approval_id=state["approval_id"])
-    return {"outcome": "sent"}
+    sent_at = runtime.context.call_tool("send_email", approval_id=state["approval_id"])
+    first = state.get("first_email") or {**state["draft"], "sent_at": sent_at}
+    return {"sent_at": sent_at, "first_email": first}
+
+
+def set_reminder(state: State, runtime: Runtime[Tools]) -> State:
+    """Save when to look for a reply. The timer in jobs.py wakes us up."""
+    minutes = config.FOLLOW_UP_MINUTES
+    follow_up_at = runtime.context.call_tool("add_reminder", approval_id=state["approval_id"], minutes=minutes)
+    return {"follow_up_at": follow_up_at}
+
+
+def wait_for_reply(state: State) -> None:
+    """Pause until the timer calls time_is_up()."""
+    interrupt({"id": REPLY})
+
+
+def check_reply(state: State, runtime: Runtime[Tools]) -> State:
+    """Finish when there is a reply. If not, write a reminder, which needs your approval like every email."""
+    if replies := runtime.context.call_tool("read_replies", task_id=state["task_id"]):
+        return {"reply": replies[0], "outcome": "replied"}
+    with runtime.context.sessions() as db:
+        policy = papers.to_policy(papers.find(db, state["owner"], state["new_id"]))
+    first = state["first_email"]
+    draft = write_reminder(policy, Email(subject=first["subject"], body=first["body"]), first["sent_at"], state["your_name"])
+    return {
+        "draft": {"to": state["draft"]["to"], **draft.model_dump()},
+        "draft_version": state["draft_version"] + 1,
+        "decision": None,
+    }
 
 
 def given_papers(state: State) -> list[int]:
@@ -225,7 +260,8 @@ def unless_ended(next_step: str) -> Callable[[State], str]:
 
 def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
     graph = StateGraph(State, context_schema=Tools)
-    for step in (read, check_safety, search, plan, ask_you, prepare, approval, save_decision, send):
+    steps = (read, check_safety, search, plan, ask_you, prepare, approval, save_decision)
+    for step in (*steps, send, set_reminder, wait_for_reply, check_reply):
         graph.add_node(step)
     graph.add_edge(START, "read")
     graph.add_edge("read", "check_safety")
@@ -240,12 +276,16 @@ def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
         ["approval", "save_decision"],
     )
     graph.add_conditional_edges("save_decision", unless_ended("send"), ["send", END])
-    graph.add_edge("send", END)
+    graph.add_edge("send", "set_reminder")
+    graph.add_edge("set_reminder", "wait_for_reply")
+    graph.add_edge("wait_for_reply", "check_reply")
+    graph.add_conditional_edges("check_reply", unless_ended("approval"), ["approval", END])
     return graph.compile(checkpointer=saver)
 
 
-FINISHED = ("sent", "rejected", "nothing_to_do", "blocked")
+FINISHED = ("replied", "closed", "rejected", "nothing_to_do", "blocked")
 APPROVAL = "approval"
+REPLY = "reply"
 
 
 def go_on(graph: CompiledStateGraph, task_id: int, first: State, tools: Tools) -> None:
@@ -257,7 +297,7 @@ def go_on(graph: CompiledStateGraph, task_id: int, first: State, tools: Tools) -
     graph.invoke(first if now == "new" else None, thread(task_id), context=tools, durability="sync")
 
 
-# The next three save what you did. They are fast. The slow work after it is a job for the worker: go_on().
+# The next four save what happened. They are fast. The slow work after it is a job for the worker: go_on().
 
 
 def decide(graph: CompiledStateGraph, task_id: int, draft_version: int, choice: State) -> None:
@@ -274,10 +314,19 @@ def decide(graph: CompiledStateGraph, task_id: int, draft_version: int, choice: 
     graph.update_state(thread(task_id), choice, as_node="approval")
 
 
+def time_is_up(graph: CompiledStateGraph, task_id: int) -> None:
+    """The time to wait for a reply is over. Called twice, it does nothing the second time."""
+    pause = waiting_for(graph, task_id)
+    if pause and pause["id"] == REPLY:
+        graph.update_state(thread(task_id), {"reply": None}, as_node="wait_for_reply")
+
+
 def redo(graph: CompiledStateGraph, task_id: int) -> None:
     """A fact was corrected, so go back to the start. Finished work, such as reading, is not paid for again."""
     if waiting_for(graph, task_id) is None:
         raise NotWaiting("This task is not waiting for you, so it cannot start again")
+    if saved_state(graph, task_id).get("first_email"):
+        raise NotWaiting("The email was already sent, so its facts cannot change")
     # Continue as if a question was just answered: after ask_you comes read.
     fresh = {"question": None, "changes": {}, "draft": None, "decision": None}
     graph.update_state(thread(task_id), fresh, as_node="ask_you")
@@ -288,7 +337,8 @@ def answer(
 ) -> None:
     """Your answer to the open question."""
     question = waiting_for(graph, task_id)
-    if question is None or question["id"] == APPROVAL or question["id"] != question_id:  # for example, a second click
+    # The ids can differ after a second click.
+    if question is None or question["id"] in (APPROVAL, REPLY) or question["id"] != question_id:
         raise NotWaiting("The agent is not waiting for an answer to this question")
     with sessions() as db:
         try:
@@ -322,7 +372,8 @@ def status(graph: CompiledStateGraph, task_id: int) -> str:
     if not snapshot.next and not snapshot.values:
         return "new"
     if snapshot.interrupts:
-        return "waiting_for_approval" if snapshot.interrupts[0].value["id"] == APPROVAL else "waiting_for_answer"
+        pauses = {APPROVAL: "waiting_for_approval", REPLY: "waiting_for_reply"}
+        return pauses.get(snapshot.interrupts[0].value["id"], "waiting_for_answer")
     return snapshot.values.get("outcome") or "unfinished"
 
 

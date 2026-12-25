@@ -5,7 +5,9 @@ export type Status =
   | "failed"
   | "waiting_for_answer"
   | "waiting_for_approval"
-  | "sent"
+  | "waiting_for_reply"
+  | "replied"
+  | "closed"
   | "rejected"
   | "nothing_to_do"
   | "blocked";
@@ -23,6 +25,9 @@ export type Task = {
   question: Question | null;
   draft: Email | null;
   draft_version: number | null;
+  sent_at: string | null; // the newest email that went out
+  follow_up_at: string | null; // when the agent looks for a reply
+  reply: { sender: string; subject: string; text: string } | null;
 };
 
 export type Email = { to: string; subject: string; body: string }; // "to" is empty when the letter has no clear address

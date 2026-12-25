@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { changeDraft, decideTask, type Email, type Task } from "@/lib/api";
+import { changeDraft, decideTask, type Email, type Status, type Task } from "@/lib/api";
+
+// The stamp on the letter, for every status after your decision.
+const STAMPS: Partial<Record<Status, "sent" | "rejected">> = {
+  waiting_for_reply: "sent",
+  replied: "sent",
+  rejected: "rejected",
+  closed: "rejected", // a rejected reminder
+};
 
 type Props = {
   task: Task;
@@ -11,9 +19,12 @@ type Props = {
   act: (work: () => Promise<Task>) => Promise<boolean>;
 };
 
+const day = (time: string) => new Date(time).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+
 /** The email, and your decision about it. You always decide about the exact version on the screen. */
 export function Draft({ task, draft, version, busy, act }: Props) {
   const waiting = task.status === "waiting_for_approval";
+  const stamp = busy ? undefined : STAMPS[task.status];
   const [mode, setMode] = useState<"look" | "edit" | "reject">("look");
   const [email, setEmail] = useState(draft);
 
@@ -53,11 +64,12 @@ export function Draft({ task, draft, version, busy, act }: Props) {
           {"\n"}Subject: {draft.subject}
         </p>
         <p>{draft.body}</p>
-        {!waiting && !busy && task.status !== "failed" && <span className={`stamp ${task.status}`}>{task.status}</span>}
+        {stamp && <span className={`stamp ${stamp}`}>{stamp}</span>}
       </div>
       {waiting && mode === "look" && (
         <>
           <p className="hint">
+            {task.sent_at && `No reply came to your email of ${day(task.sent_at)}, so I wrote a reminder. `}
             {draft.to
               ? "The address comes from the letter. Check that it is really your insurer."
               : "The letter has no clear email address. Add it with “Change the email”."}
@@ -88,7 +100,13 @@ export function Draft({ task, draft, version, busy, act }: Props) {
           </div>
         </div>
       )}
-      {(waiting || task.status === "sent") && (
+      {task.status === "waiting_for_reply" && task.sent_at && task.follow_up_at && !busy && (
+        <p>
+          Sent on {day(task.sent_at)}. If there is no reply by {day(task.follow_up_at)}, I will write a reminder and ask you
+          again.
+        </p>
+      )}
+      {(waiting || stamp === "sent") && (
         <p className="hint">
           For now, every email goes to a <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">test inbox</a> on
           this computer. Your insurer gets nothing.

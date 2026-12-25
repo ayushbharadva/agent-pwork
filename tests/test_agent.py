@@ -236,7 +236,7 @@ def drafted(api):
     return api
 
 
-@pytest.mark.parametrize(("decision", "status"), [("approved", "sent"), ("rejected", "rejected")])
+@pytest.mark.parametrize(("decision", "status"), [("approved", "waiting_for_reply"), ("rejected", "rejected")])
 def test_your_decision_is_saved_with_the_exact_text(drafted, sessions, decision, status):
     draft = drafted.get("/tasks/1").json()["draft"]
     assert decide(drafted, decision).json()["status"] == status
@@ -256,14 +256,14 @@ def test_a_changed_email_needs_a_new_approval(drafted, sessions):
     task = change(drafted, "Please explain the new premium.").json()
     assert (task["status"], task["draft_version"]) == ("waiting_for_approval", 2)
     assert decide(drafted, "approved", version=1).status_code == 409  # an approval of the old text
-    assert decide(drafted, "approved", version=2).json()["status"] == "sent"
+    assert decide(drafted, "approved", version=2).json()["status"] == "waiting_for_reply"
     with sessions() as db:
         assert db.query(Approval).one().body == "Please explain the new premium."
 
 
 def test_after_a_restart_you_can_still_approve(drafted, saver, sarvam, monkeypatch):
     monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))
-    assert decide(drafted, "approved").json()["status"] == "sent"
+    assert decide(drafted, "approved").json()["status"] == "waiting_for_reply"
     assert (sarvam.papers_read, sarvam.texts_written) == (2, 1)  # nothing ran twice
 
 

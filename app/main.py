@@ -7,6 +7,7 @@ Then open http://127.0.0.1:8000/docs
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -27,6 +28,7 @@ from app.comparer import compare, percent, rupees
 from app.db import get_db, get_sessions
 from app.drafter import Email, draft_email
 from app.embedder import Embed, as_question, get_embedder
+from app.mailbox import Reply
 from app.models import Chunk, Document, Task
 from app.sarvam import get_client
 from app.search import search
@@ -131,6 +133,9 @@ class TaskOut(BaseModel):
     question: QuestionOut | None  # answer it with POST /tasks/{id}/answer
     draft: DraftOut | None
     draft_version: int | None
+    sent_at: datetime | None  # the newest email that went out
+    follow_up_at: datetime | None  # when the agent looks for a reply
+    reply: Reply | None
 
 
 class TaskRow(BaseModel):
@@ -440,6 +445,9 @@ def show_task(db: Session, task: Task, graph: CompiledStateGraph) -> TaskOut:
         question=agent.waiting_for(graph, task.id) if status == "waiting_for_answer" else None,
         draft=state.get("draft"),
         draft_version=state.get("draft_version"),
+        sent_at=state.get("sent_at"),
+        follow_up_at=state.get("follow_up_at"),
+        reply=state.get("reply"),
     )
 
 

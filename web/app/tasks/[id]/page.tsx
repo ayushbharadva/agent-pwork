@@ -51,6 +51,15 @@ export default function TaskPage() {
               </div>
             )}
             {task?.question && !busy && <Ask task={task} question={task.question} act={run} />}
+            {task?.reply && !busy && (
+              <div className="box">
+                <h2>Your insurer replied</h2>
+                <p>
+                  From {task.reply.sender}: {task.reply.subject}
+                </p>
+                <p className="mail">{task.reply.text}</p>
+              </div>
+            )}
             {task?.note && !busy && <div className="box"><h2>{task.note}</h2></div>}
             {task && <Changes changes={task.changes} onShow={showSource} />}
             {task?.draft && (

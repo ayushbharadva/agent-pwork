@@ -13,9 +13,10 @@ export function useTask(id: number) {
   const running = useRef(false);
   const loaded = task !== null;
   const working = task?.status === "working";
+  const waiting = task?.status === "waiting_for_reply"; // the timer can change it at any moment
 
   useEffect(() => {
-    if (loaded && !working) return;
+    if (loaded && !working && !waiting) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout>;
     async function look() {
@@ -28,14 +29,14 @@ export function useTask(id: number) {
         if (stopped) return;
         setLost((problem as Error).message);
       }
-      timer = setTimeout(look, 500);
+      timer = setTimeout(look, waiting ? 10_000 : 500);
     }
     look();
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [id, loaded, working]);
+  }, [id, loaded, working, waiting]);
 
   useEffect(() => {
     setSlow(false);

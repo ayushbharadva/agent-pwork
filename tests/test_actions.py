@@ -43,7 +43,7 @@ def test_without_a_clear_address_you_must_add_one(api, sarvam, mailbox):
     refused = decide(api, "approved")
     assert (refused.status_code, mailbox.sent) == (422, [])
     assert change(api, "Why?", to="help@insurer.example").status_code == 200
-    assert decide(api, "approved", version=2).json()["status"] == "sent"
+    assert decide(api, "approved", version=2).json()["status"] == "waiting_for_reply"
 
 
 @pytest.mark.parametrize("to", ["", "help", "a@b.example, c@d.example", "a@b.example\nBcc: c@d.example"])
@@ -67,14 +67,14 @@ def test_when_the_mail_server_is_down_you_can_try_again(drafted, mailbox, monkey
         down.setattr(mailbox, "send", broken)
         task = decide(drafted, "approved").json()
     assert (task["status"], task["error"][:15]) == ("failed", "The mail server")
-    assert drafted.post("/tasks/1/continue").json()["status"] == "sent"
+    assert drafted.post("/tasks/1/continue").json()["status"] == "waiting_for_reply"
     assert len(mailbox.sent) == 1
 
 
 def test_a_crash_right_after_sending_does_not_send_twice(drafted, mailbox):
     mailbox.crash_after_sending = True
     assert decide(drafted, "approved").json()["status"] == "failed"  # sent, but we could not save that it was sent
-    assert drafted.post("/tasks/1/continue").json()["status"] == "sent"
+    assert drafted.post("/tasks/1/continue").json()["status"] == "waiting_for_reply"
     assert len(mailbox.sent) == 1
 
 
@@ -94,10 +94,10 @@ def test_the_real_tool_server_starts_and_never_gets_the_sarvam_key(sessions, mon
 
 
 def test_a_reminder_starts_when_the_email_was_sent_and_is_set_once(drafted, call):
-    decide(drafted, "approved")
+    decide(drafted, "approved")  # the agent sets a reminder for 3 days later
     first = call("add_reminder", approval_id=1, minutes=60)
     sent = call("send_email", approval_id=1)  # already sent, so it only tells you when
-    assert datetime.fromisoformat(first) - datetime.fromisoformat(sent) == timedelta(hours=1)
+    assert datetime.fromisoformat(first) - datetime.fromisoformat(sent) == timedelta(days=3)
     assert call("add_reminder", approval_id=1, minutes=5) == first
 
 

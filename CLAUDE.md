@@ -29,10 +29,12 @@ How to write these notes:
 - All sample papers are made up. Never add real papers. `uploads/` is in `.gitignore`.
 
 ## Commands
-- `docker compose up -d --wait`, then `uv run alembic upgrade head`: start the database and create the tables
+- `docker compose up -d --wait`, then `uv run alembic upgrade head`: start the database, the queue and the test inbox, and create the tables
 - `uv run pytest`: all tests, free. The database must be running
 - `uv run --env-file .env uvicorn app.main:app --reload`: the API, at http://127.0.0.1:8000/docs
-- `npm --prefix web install`, then `npm --prefix web run dev`: the web app, at http://127.0.0.1:3000. The API must be running
+- `uv run --env-file .env celery -A app.jobs worker --pool threads --concurrency 4 --beat`: the worker and its timer. It does not reload: restart it after a code change. `FOLLOW_UP_MINUTES=1` in front makes reminders come fast
+- `uv run python -m scripts.reply "..."`: play the insurer. The test inbox is at http://127.0.0.1:8025
+- `npm --prefix web install`, then `npm --prefix web run dev`: the web app, at http://127.0.0.1:3000. The API and the worker must be running
 - `npm --prefix web run build`: checks the types and builds the web app. Stop `dev` first
 - `uv run --env-file .env check samples/motor_old.pdf samples/motor_new.pdf`: the full flow, about ₹2
 - `uv run --env-file .env python -m scripts.score_reading`: reading score, about ₹6
@@ -41,12 +43,15 @@ How to write these notes:
 
 ## Gotchas
 - A fixed JSON shape (`response_format`) turns off the thinking of Sarvam 105B. For answers use `ask_model_to_think` in `app/llm.py`.
-- The agent (`app/agent.py`): keep only simple values in `State`. After a pause, a step runs again from its first line, so do nothing above `interrupt(...)` that must happen once.
+- The agent (`app/agent.py`): keep only simple values in `State`. The three steps that pause contain only `interrupt(...)`. What happens next is saved from outside with `update_state(..., as_node=...)`.
 - Never use a paper that is not `safe`. An approval counts only for the exact draft version.
 - LangGraph makes its own tables in the `agent` schema. Alembic does not touch them.
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
 - The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.
+- A job holds only a task number. Save everything in PostgreSQL before you call the queue, and give the row lock back first.
+- Emails go out only through `send_email(approval_id)` in `app/actions.py`. Never give a tool free text or an address.
+- Emails go only to Mailpit. "Send once" asks Mailpit whether it already has the email, so a real mail service needs its own way (Phase 9).
 - There is no login yet, so the API and the web app must stay on 127.0.0.1. The web app passes `/api/*` on to the API.
 - The web app only shows and sends. Keep every rule and check in Python.
 - Changing the shape of `State` breaks tasks that are paused. Finish them first, or read both shapes.

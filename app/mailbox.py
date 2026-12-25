@@ -38,12 +38,14 @@ class Mailbox:
         return any(mail["MessageID"] == name for mail in found)
 
     def replies(self, message_ids: set[str]) -> list[Reply]:
-        """Emails to us that answer one of these emails. A mail program puts the id of our email in its answer."""
+        """Emails to us that answer one of these emails, newest first. A mail program puts the id of our email in its answer."""
         found = []
         for mail in self._get("search", query=f"to:{config.MAIL_FROM}", limit=500)["messages"]:
             headers = {name.lower(): " ".join(lines) for name, lines in self._get(f"message/{mail['ID']}/headers").items()}
             answers_to = f"{headers.get('in-reply-to', '')} {headers.get('references', '')}".split()
-            if message_ids & set(answers_to):
+            # "We got your email" from a machine is not an answer.
+            automatic = headers.get("auto-submitted", "no").lower() != "no"
+            if message_ids & set(answers_to) and not automatic:
                 text = self._get(f"message/{mail['ID']}")["Text"].strip()
                 found.append(Reply(sender=mail["From"]["Address"], subject=mail["Subject"], text=text[:2000]))
         return found

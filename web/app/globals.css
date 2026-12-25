@@ -70,7 +70,7 @@ label.input input { display: block; margin-top: 6px; font-weight: 400; backgroun
 .letters .waiting_for_answer, .letters .waiting_for_approval { color: var(--red); font-weight: 600; }
 
 /* Task */
-.steps { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 22px; }
+.steps { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; margin-top: 22px; }
 .steps li { padding: 10px 6px; text-align: center; font-size: 15px; font-weight: 500; border: 1.5px solid #5b6ad0; border-radius: 3px; }
 .steps .done { background: #3f50bd; }
 .steps .now { background: #ffe97a; border-color: #ffe97a; color: #141a3c; font-weight: 700; }
@@ -142,3 +142,5 @@ nav a, .letters a { color: var(--ink); }
   font: 700 26px/1.2 var(--sans), Arial, sans-serif; text-transform: capitalize;
 }
 .stamp.rejected { border-color: #4d5478; color: #4d5478; }
+.box .mail { margin-top: 12px; overflow-wrap: anywhere; }
+.letters .replied { color: var(--blue); font-weight: 600; }

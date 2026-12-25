@@ -1,12 +1,14 @@
 """Write the email to the insurer. The AI writes the words, code checks the facts."""
 
 import re
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sarvamai import SarvamAI
 
 from app.comparer import Changes, rupees
 from app.llm import ask_model, numbers_in
+from app.policy import Policy
 
 # Code adds this sentence, not the AI, so it can never turn "no claim" into "a claim".
 CLAIM_LINES = {
@@ -105,8 +107,24 @@ def find_missing(draft: Email, changes: Changes) -> list[str]:
     return [f"the body must mention {item}" for item in needed if item.lower().replace(",", "").lstrip("₹") not in body]
 
 
+def write_reminder(policy: Policy, first: Email, sent_at: str, name: str | None) -> Email:
+    """No AI needed: it says when you wrote, and repeats your first email."""
+    day = f"{datetime.fromisoformat(sent_at).astimezone():%d %B %Y}".lstrip("0")
+    parts = [
+        f"Dear {policy.insurer} team,",
+        f"On {day} I wrote to you about my policy {policy.policy_number}. I have not received a reply yet. "
+        "Please answer my questions. You find my first email below.",
+        sign_off(policy.policy_number, name),
+        f"--- My email of {day} ---\n{first.body}",
+    ]
+    return Email(subject=f"Reminder: {first.subject}", body="\n\n".join(parts))
+
+
+def sign_off(policy_number: str, name: str | None) -> str:
+    return f"Regards,\n{name or f'Policy holder, {policy_number}'}"
+
+
 def complete(draft: Email, changes: Changes, name: str | None, made_claim: bool | None) -> Email:
     """Add the parts that need no AI: the greeting, the claim and your name."""
-    sign_off = f"Regards,\n{name or f'Policy holder, {changes.policy_number}'}"
-    parts = [f"Dear {changes.insurer} team,", draft.body, CLAIM_LINES[made_claim], sign_off]
+    parts = [f"Dear {changes.insurer} team,", draft.body, CLAIM_LINES[made_claim], sign_off(changes.policy_number, name)]
     return Email(subject=draft.subject, body="\n\n".join(part for part in parts if part))
