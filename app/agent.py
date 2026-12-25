@@ -5,11 +5,11 @@
       │           └─► blocked          │
       └───────────── ask_you ◄─────────┘  a fact is missing
 
-    prepare ─► approval ─► save_decision
+    prepare ─► approval ─► save_decision ─► send
                 ▲    │
                 └────┘ you changed the text, so you must approve again
 
-It pauses at ask_you and approval. Nothing is sent: sending comes in Phase 7.
+It pauses at ask_you and approval. Only an approved email is sent.
 
 If a step fails or the server stops, we continue from that step. Finished steps do not run again.
 """
@@ -17,7 +17,7 @@ If a step fails or the server stops, we continue from that step. Finished steps 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -28,7 +28,7 @@ from langgraph.types import interrupt
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from sarvamai import SarvamAI
-from sqlalchemy import make_url
+from sqlalchemy import make_url, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -61,9 +61,10 @@ class State(TypedDict, total=False):
     question: Question | None
     made_claim: bool | None  # last year. Empty when it does not matter
     changes: dict[str, str]  # field name: what changed, in one sentence
-    draft: dict[str, str] | None
+    draft: dict[str, str] | None  # to, subject and body
     draft_version: int  # goes up with every change of the text
     decision: str | None  # "approved" or "rejected"
+    approval_id: int  # the saved decision about the newest email
     outcome: str  # how it ended. Empty while there is work left
     note: str  # why it ended
 
@@ -83,6 +84,7 @@ class Tools:
     sarvam: SarvamAI
     embed: Embed
     sessions: Callable[[], Session]
+    call_tool: Callable[..., Any]  # a tool of our tool server, such as send_email
 
 
 def read(state: State, runtime: Runtime[Tools]) -> State:
@@ -148,10 +150,11 @@ def prepare(state: State, runtime: Runtime[Tools]) -> State:
     """Write the email."""
     with runtime.context.sessions() as db:
         changes = compare(*policies(db, state))
+        to = papers.email_address(papers.find(db, state["owner"], state["new_id"]))
     # A claim explains a lost discount. If the discount is fine after a correction, do not mention it.
     made_claim = state.get("made_claim") if changes.new_discount < changes.old_discount else None
     draft = draft_email(runtime.context.sarvam, changes, state["your_name"], made_claim)
-    return {"draft": draft.model_dump(), "draft_version": state.get("draft_version", 0) + 1}
+    return {"draft": {"to": to, **draft.model_dump()}, "draft_version": state.get("draft_version", 0) + 1}
 
 
 def approval(state: State) -> None:
@@ -160,13 +163,25 @@ def approval(state: State) -> None:
 
 
 def save_decision(state: State, runtime: Runtime[Tools]) -> State:
-    """Write down what you decided, together with the exact text."""
-    row = {key: state[key] for key in ("task_id", "draft_version", "decision")} | state["draft"]
+    """Write down what you decided, together with the exact text and address."""
+    draft = state["draft"]
+    row = {key: state[key] for key in ("task_id", "draft_version", "decision")}
+    row |= {"recipient": draft["to"], "subject": draft["subject"], "body": draft["body"]}
     with runtime.context.sessions() as db:
         # If the server stopped right after saving, this step runs again and must not save twice.
         db.execute(insert(Approval).values(row).on_conflict_do_nothing())
         db.commit()
-    return {"outcome": state["decision"]}
+        this = (Approval.task_id == state["task_id"], Approval.draft_version == state["draft_version"])
+        approval_id = db.scalar(select(Approval.id).where(*this))
+    if state["decision"] == "rejected":
+        return {"approval_id": approval_id, "outcome": "rejected"}
+    return {"approval_id": approval_id}
+
+
+def send(state: State, runtime: Runtime[Tools]) -> State:
+    """Send the approved email. The tool server takes the text from the approval, not from us."""
+    runtime.context.call_tool("send_email", approval_id=state["approval_id"])
+    return {"outcome": "sent"}
 
 
 def given_papers(state: State) -> list[int]:
@@ -210,7 +225,7 @@ def unless_ended(next_step: str) -> Callable[[State], str]:
 
 def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
     graph = StateGraph(State, context_schema=Tools)
-    for step in (read, check_safety, search, plan, ask_you, prepare, approval, save_decision):
+    for step in (read, check_safety, search, plan, ask_you, prepare, approval, save_decision, send):
         graph.add_node(step)
     graph.add_edge(START, "read")
     graph.add_edge("read", "check_safety")
@@ -224,11 +239,12 @@ def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
         lambda state: "save_decision" if state["decision"] else "approval",
         ["approval", "save_decision"],
     )
-    graph.add_edge("save_decision", END)
+    graph.add_conditional_edges("save_decision", unless_ended("send"), ["send", END])
+    graph.add_edge("send", END)
     return graph.compile(checkpointer=saver)
 
 
-FINISHED = ("approved", "rejected", "nothing_to_do", "blocked")
+FINISHED = ("sent", "rejected", "nothing_to_do", "blocked")
 APPROVAL = "approval"
 
 
@@ -251,6 +267,8 @@ def decide(graph: CompiledStateGraph, task_id: int, draft_version: int, choice: 
         raise NotWaiting("There is no email waiting for your approval")
     if pause["draft_version"] != draft_version:  # you were looking at an older text
         raise NotWaiting(f"The email has changed. Look at version {pause['draft_version']} first")
+    if choice.get("decision") == "approved" and not saved_state(graph, task_id)["draft"]["to"]:
+        raise WrongAnswer("First add the email address of the insurer")
     if "draft" in choice:
         choice = {**choice, "draft_version": draft_version + 1, "decision": None}
     graph.update_state(thread(task_id), choice, as_node="approval")

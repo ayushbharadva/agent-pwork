@@ -97,17 +97,29 @@ class Approval(Base):
 
     __tablename__ = "approvals"
     __table_args__ = (
-        UniqueConstraint("task_id"),  # one decision per task, even if a step runs twice
+        UniqueConstraint("task_id", "draft_version"),  # one decision per text, even if a step runs twice
         CheckConstraint("decision IN ('approved', 'rejected')", name="decision"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
     draft_version: Mapped[int]
+    recipient: Mapped[str]
     subject: Mapped[str]
     body: Mapped[str]
     decision: Mapped[str]
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class FollowUp(Base):
+    """When to look for a reply to one sent email."""
+
+    __tablename__ = "follow_ups"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    approval_id: Mapped[int] = mapped_column(ForeignKey("approvals.id", ondelete="CASCADE"), unique=True)
+    run_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    done: Mapped[bool] = mapped_column(default=False)
 
 
 class DocumentField(Base):

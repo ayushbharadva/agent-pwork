@@ -1,5 +1,7 @@
 """Shared test setup. API tests use a real PostgreSQL, but a separate, empty test database."""
 
+from functools import partial
+
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -15,7 +17,9 @@ from app.embedder import get_embedder
 from app.jobs import work
 from app.main import app, get_graph, get_queue
 from app.sarvam import get_client
-from tests.fakes import FakeSarvam, fake_embed
+from app.tool_client import call_tool
+from app.tool_server import build_server
+from tests.fakes import FakeMailbox, FakeSarvam, fake_embed
 
 TEST_URL = make_url(config.DATABASE_URL).set(database="pwork_test")
 
@@ -65,7 +69,18 @@ def sarvam():
 
 
 @pytest.fixture
-def api(sessions, saver, sarvam, monkeypatch, tmp_path):
+def mailbox():
+    return FakeMailbox()
+
+
+@pytest.fixture
+def call(sessions, mailbox):
+    """Use a tool of the real tool server, over real MCP. Only the mailbox is fake."""
+    return partial(call_tool, server=build_server(sessions, mailbox))
+
+
+@pytest.fixture
+def api(sessions, saver, sarvam, call, monkeypatch, tmp_path):
     def test_db():
         with sessions() as session:
             yield session
@@ -75,7 +90,7 @@ def api(sessions, saver, sarvam, monkeypatch, tmp_path):
     monkeypatch.setitem(app.dependency_overrides, get_sessions, lambda: sessions)
     monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))
     # No Redis in tests: the job runs at once, with the same code as in the real worker.
-    tools = Tools(sarvam, fake_embed, sessions)
+    tools = Tools(sarvam, fake_embed, sessions, call)
     monkeypatch.setitem(app.dependency_overrides, get_queue, lambda: lambda task_id: work(task_id, build(saver), tools))
     monkeypatch.setitem(app.dependency_overrides, get_client, lambda: sarvam)
     monkeypatch.setitem(app.dependency_overrides, get_embedder, lambda: fake_embed)

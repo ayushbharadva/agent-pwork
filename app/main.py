@@ -85,7 +85,12 @@ class DecisionIn(BaseModel):
     decision: Literal["approved", "rejected"]
 
 
+class DraftOut(Email):
+    to: str  # empty when the letter has no clear address
+
+
 class NewDraftIn(Email):
+    to: str = Field(pattern=f"^{papers.EMAIL_ADDRESS}$", max_length=254)  # one address
     draft_version: int  # the version you changed
 
 
@@ -124,7 +129,7 @@ class TaskOut(BaseModel):
     old_document_id: int | None
     changes: list[ChangeOut]
     question: QuestionOut | None  # answer it with POST /tasks/{id}/answer
-    draft: Email | None
+    draft: DraftOut | None
     draft_version: int | None
 
 
@@ -361,13 +366,13 @@ def change_draft(
 ) -> TaskOut:
     """Change the email yourself. The new text needs a new approval."""
     task = find_task(db, owner, task_id, lock=True)
-    agent.decide(graph, task_id, new.draft_version, {"draft": new.model_dump(include={"subject", "body"})})
+    agent.decide(graph, task_id, new.draft_version, {"draft": new.model_dump(include={"to", "subject", "body"})})
     return hand_over(db, task, graph, queue)
 
 
 @app.post("/tasks/{task_id}/decision")
 def decide(task_id: int, reply: DecisionIn, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
-    """Approve or reject the email."""
+    """Approve or reject the email. After "approved" it is sent, to the test inbox."""
     task = find_task(db, owner, task_id, lock=True)
     agent.decide(graph, task_id, reply.draft_version, {"decision": reply.decision})
     return hand_over(db, task, graph, queue)

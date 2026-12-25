@@ -1,5 +1,7 @@
 """Everything we do with one saved paper. The API and the agent both use this file."""
 
+import re
+
 from sarvamai import SarvamAI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +14,8 @@ from app.models import Chunk, Document, DocumentField
 from app.policy import Policy
 from app.reader import ReadField, read_paper, read_text
 from app.safety import unsafe_score
+
+EMAIL_ADDRESS = r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"
 
 
 class PaperNotFound(Exception):
@@ -106,6 +110,12 @@ def reasons_to_confirm(document: Document) -> dict[str, str]:
     )
     confirmed = {field.name for field in document.fields if field.confirmed}
     return {name: reason for name, reason in reasons.items() if name not in confirmed}
+
+
+def email_address(document: Document) -> str:
+    """The address in the letter. When there is none, or more than one, you must fill it in: we do not guess."""
+    found = {address.lower() for chunk in document.chunks for address in re.findall(EMAIL_ADDRESS, chunk.text)}
+    return found.pop() if len(found) == 1 else ""
 
 
 def to_policy(document: Document) -> Policy:

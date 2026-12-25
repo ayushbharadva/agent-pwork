@@ -5,7 +5,7 @@ export type Status =
   | "failed"
   | "waiting_for_answer"
   | "waiting_for_approval"
-  | "approved"
+  | "sent"
   | "rejected"
   | "nothing_to_do"
   | "blocked";
@@ -21,9 +21,11 @@ export type Task = {
   old_document_id: number | null;
   changes: Change[];
   question: Question | null;
-  draft: { subject: string; body: string } | null;
+  draft: Email | null;
   draft_version: number | null;
 };
+
+export type Email = { to: string; subject: string; body: string }; // "to" is empty when the letter has no clear address
 
 export type Question = {
   id: string;
@@ -95,5 +97,5 @@ export const saveFields = (id: number, values: Record<string, string>) =>
 export const pageUrl = (id: number, page: number) => `/api/documents/${id}/pages/${page}`;
 export const decideTask = (id: number, version: number, decision: "approved" | "rejected") =>
   call<Task>("POST", `/tasks/${id}/decision`, { draft_version: version, decision });
-export const changeDraft = (id: number, version: number, subject: string, body: string) =>
-  call<Task>("PUT", `/tasks/${id}/draft`, { draft_version: version, subject, body });
+export const changeDraft = (id: number, version: number, email: Email) =>
+  call<Task>("PUT", `/tasks/${id}/draft`, { draft_version: version, ...email });

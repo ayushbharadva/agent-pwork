@@ -11,7 +11,7 @@ const STATUS: Record<Status, string> = {
   failed: "Stopped by an error",
   waiting_for_answer: "Has a question for you",
   waiting_for_approval: "Waiting for your approval",
-  approved: "Approved",
+  sent: "Sent",
   rejected: "Rejected",
   nothing_to_do: "Nothing to do",
   blocked: "Blocked",

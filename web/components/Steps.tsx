@@ -6,13 +6,14 @@ const STEPS = [
   { name: "search", label: "Find", now: "Finding last year's paper" },
   { name: "plan", label: "Compare", now: "Comparing the two papers" },
   { name: "prepare", label: "Write", now: "Writing the email" },
-  { name: "approval", label: "You decide", now: "Your decision" },
+  { name: "approval", label: "You decide", now: "Saving your decision" },
+  { name: "send", label: "Send", now: "Sending the email" },
 ];
 
 /** Where the agent is. The API tells us the name of the step that runs now. */
 export function Steps({ task, busy }: { task: Task; busy: boolean }) {
   const at = position(task);
-  const ended = ["approved", "rejected", "nothing_to_do", "blocked"].includes(task.status);
+  const ended = ["sent", "rejected", "nothing_to_do", "blocked"].includes(task.status);
   return (
     <>
       <ol className="steps">
@@ -35,7 +36,8 @@ export function Steps({ task, busy }: { task: Task; busy: boolean }) {
 function position(task: Task): number {
   if (task.status === "blocked") return 1;
   if (task.status === "nothing_to_do" || task.step === "ask_you") return 3;
-  if (task.status === "approved" || task.status === "rejected" || task.step === "save_decision") return 5;
+  if (task.status === "rejected" || task.step === "save_decision") return 5;
+  if (task.status === "sent") return 6;
   return Math.max(
     0,
     STEPS.findIndex((step) => step.name === task.step),

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { changeDraft, decideTask, type Task } from "@/lib/api";
+import { changeDraft, decideTask, type Email, type Task } from "@/lib/api";
 
 type Props = {
   task: Task;
-  draft: NonNullable<Task["draft"]>;
+  draft: Email;
   version: number;
   busy: boolean;
   act: (work: () => Promise<Task>) => Promise<boolean>;
@@ -13,42 +13,34 @@ type Props = {
 
 /** The email, and your decision about it. You always decide about the exact version on the screen. */
 export function Draft({ task, draft, version, busy, act }: Props) {
-  const [mode, setMode] = useState<"look" | "edit" | "reject">("look");
-  const [subject, setSubject] = useState(draft.subject);
-  const [body, setBody] = useState(draft.body);
-  const [copied, setCopied] = useState("");
   const waiting = task.status === "waiting_for_approval";
+  const [mode, setMode] = useState<"look" | "edit" | "reject">("look");
+  const [email, setEmail] = useState(draft);
 
   const decide = (decision: "approved" | "rejected") => act(() => decideTask(task.id, version, decision));
+  const change = (part: Partial<Email>) => setEmail({ ...email, ...part });
 
   async function save(event: FormEvent) {
     event.preventDefault();
     // After an error your text stays here, so you can try again.
-    if (await act(() => changeDraft(task.id, version, subject, body))) setMode("look");
-  }
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(`${draft.subject}\n\n${draft.body}`);
-      setCopied("Copied.");
-    } catch {
-      setCopied("Your browser did not allow it. Please select the text yourself.");
-    }
+    if (await act(() => changeDraft(task.id, version, email))) setMode("look");
   }
 
   if (mode === "edit" && waiting) {
     return (
       <form className="draft" onSubmit={save}>
         <h2>Change the email</h2>
+        <label htmlFor="to">To</label>
+        <input id="to" type="email" value={email.to} required onChange={(event) => change({ to: event.target.value })} />
         <label htmlFor="subject">Subject</label>
-        <input id="subject" value={subject} required onChange={(event) => setSubject(event.target.value)} />
+        <input id="subject" value={email.subject} required onChange={(event) => change({ subject: event.target.value })} />
         <label htmlFor="body">Text</label>
-        <textarea id="body" rows={14} value={body} required onChange={(event) => setBody(event.target.value)} />
+        <textarea id="body" rows={14} value={email.body} required onChange={(event) => change({ body: event.target.value })} />
         <div className="row">
           <button className="go" disabled={busy}>Save as version {version + 1}</button>
           <button type="button" disabled={busy} onClick={() => setMode("look")}>Cancel</button>
         </div>
-        <p className="hint">Saving does not approve it. You decide about the new version next.</p>
+        <p className="hint">Saving does not send it. You decide about the new version next.</p>
       </form>
     );
   }
@@ -56,25 +48,36 @@ export function Draft({ task, draft, version, busy, act }: Props) {
     <div className="draft">
       <h2>The email, version {version}</h2>
       <div className="mail">
-        <p className="subject">Subject: {draft.subject}</p>
+        <p className="subject">
+          To: {draft.to || "?"}
+          {"\n"}Subject: {draft.subject}
+        </p>
         <p>{draft.body}</p>
-        {!waiting && !busy && <span className={`stamp ${task.status}`}>{task.status}</span>}
+        {!waiting && !busy && task.status !== "failed" && <span className={`stamp ${task.status}`}>{task.status}</span>}
       </div>
       {waiting && mode === "look" && (
-        <div className="row">
-          <button className="go" disabled={busy} onClick={() => decide("approved")}>Approve version {version}</button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              setSubject(draft.subject);
-              setBody(draft.body);
-              setMode("edit");
-            }}
-          >
-            Change the text
-          </button>
-          <button disabled={busy} onClick={() => setMode("reject")}>Reject</button>
-        </div>
+        <>
+          <p className="hint">
+            {draft.to
+              ? "The address comes from the letter. Check that it is really your insurer."
+              : "The letter has no clear email address. Add it with “Change the email”."}
+          </p>
+          <div className="row">
+            <button className="go" disabled={busy || !draft.to} onClick={() => decide("approved")}>
+              Approve and send version {version}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                setEmail(draft);
+                setMode("edit");
+              }}
+            >
+              Change the email
+            </button>
+            <button disabled={busy} onClick={() => setMode("reject")}>Reject</button>
+          </div>
+        </>
       )}
       {waiting && mode === "reject" && (
         <div className="box bad">
@@ -85,11 +88,11 @@ export function Draft({ task, draft, version, busy, act }: Props) {
           </div>
         </div>
       )}
-      {task.status === "approved" && (
-        <div className="row">
-          <button onClick={copy}>Copy the email</button>
-          <p role="status">{copied || "The agent has not sent it: it cannot send emails yet. Copy it and send it yourself."}</p>
-        </div>
+      {(waiting || task.status === "sent") && (
+        <p className="hint">
+          For now, every email goes to a <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">test inbox</a> on
+          this computer. Your insurer gets nothing.
+        </p>
       )}
     </div>
   );

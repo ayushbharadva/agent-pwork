@@ -16,6 +16,7 @@ from app.db import get_sessions
 from app.embedder import get_embedder
 from app.models import Task
 from app.sarvam import get_client
+from app.tool_client import ToolError, call_tool
 
 celery = Celery("agent-pwork", broker=config.REDIS_URL)
 celery.conf.update(
@@ -25,13 +26,14 @@ celery.conf.update(
     broker_connection_retry_on_startup=True,
     # A job that is not finished after 2 minutes is given out again: its worker probably died.
     # If the first worker is only slow, the second one waits for the lock and then finds nothing to do.
-    broker_transport_options={"visibility_timeout": 120, "socket_connect_timeout": 2},
+    # throttle 1: look for such jobs every 10 seconds, not every 100.
+    broker_transport_options={"visibility_timeout": 120, "unacked_restore_throttle": 1, "socket_connect_timeout": 2},
 )
 
 
 @celery.task
 def run_task(task_id: int) -> None:
-    tools = agent.Tools(get_client(), get_embedder(), get_sessions())
+    tools = agent.Tools(get_client(), get_embedder(), get_sessions(), call_tool)
     with agent.open_saver(config.DATABASE_URL) as saver:
         work(task_id, agent.build(saver), tools)
 
@@ -48,7 +50,8 @@ def work(task_id: int, graph: CompiledStateGraph, tools: agent.Tools) -> None:
         try:
             agent.go_on(graph, task.id, first, tools)
             task.error = None
-        except Exception:  # whatever went wrong, you must see it on the screen
+        except Exception as error:  # whatever went wrong, you must see it on the screen
             logging.getLogger(__name__).exception("Task %s stopped", task_id)
-            task.error = "Something went wrong. Your progress is saved, so you can try again."
+            reason = str(error) if isinstance(error, ToolError) else "Something went wrong."
+            task.error = f"{reason} Your progress is saved, so you can try again."
         db.commit()

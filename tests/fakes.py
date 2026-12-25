@@ -26,6 +26,7 @@ class FakeSarvam:
         self.confidence, self.status, self.reply = 0.99, "completed", MOTOR_EMAIL
         self.papers_read = self.texts_read = self.texts_checked = self.texts_written = 0
         self.parse_status = "completed"
+        self.address = "help@insurer.example"
 
     def extract(self, file, **_):
         self.papers_read += 1
@@ -44,7 +45,7 @@ class FakeSarvam:
 
     def get_results(self, job_id):
         if job_id == "job-text":
-            lines = [f"{name}: {value}" for name, value in self.facts.items()]
+            lines = [f"{name}: {value}" for name, value in self.facts.items()] + [f"Write to {self.address}"]
             blocks = [SimpleNamespace(text=line, reading_order=number) for number, line in enumerate(lines)]
             page = SimpleNamespace(page_num=1, blocks=blocks)
             return SimpleNamespace(documents=[SimpleNamespace(pages=[page])])
@@ -81,3 +82,16 @@ def upload_and_read(api, name):
     document_id = upload(api, name=name).json()["id"]
     assert api.post(f"/documents/{document_id}/read").status_code == 200
     return document_id
+
+
+class FakeMailbox:
+    """Keeps the sent emails in a list."""
+
+    def __init__(self):
+        self.sent, self.answers = [], {}
+
+    def send(self, message):
+        self.sent.append(message)
+
+    def replies(self, message_ids):
+        return [reply for message_id, reply in self.answers.items() if message_id in message_ids]

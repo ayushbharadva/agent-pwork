@@ -27,8 +27,8 @@ def decide(api, decision, version=1):
     return api.post("/tasks/1/decision", json={"draft_version": version, "decision": decision})
 
 
-def change(api, body, version=1):
-    return api.put("/tasks/1/draft", json={"draft_version": version, "subject": "My policy", "body": body})
+def change(api, body, version=1, to="help@insurer.example"):
+    return api.put("/tasks/1/draft", json={"draft_version": version, "to": to, "subject": "My policy", "body": body})
 
 
 def test_one_run_goes_from_paper_to_draft(api):
@@ -236,14 +236,14 @@ def drafted(api):
     return api
 
 
-@pytest.mark.parametrize("decision", ["approved", "rejected"])
-def test_your_decision_is_saved_with_the_exact_text(drafted, sessions, decision):
+@pytest.mark.parametrize(("decision", "status"), [("approved", "sent"), ("rejected", "rejected")])
+def test_your_decision_is_saved_with_the_exact_text(drafted, sessions, decision, status):
     draft = drafted.get("/tasks/1").json()["draft"]
-    assert decide(drafted, decision).json()["status"] == decision
+    assert decide(drafted, decision).json()["status"] == status
     with sessions() as db:
         (row,) = db.query(Approval).all()
         assert (row.task_id, row.draft_version, row.decision) == (1, 1, decision)
-        assert {"subject": row.subject, "body": row.body} == draft
+        assert {"to": row.recipient, "subject": row.subject, "body": row.body} == draft
 
 
 def test_nothing_is_approved_until_you_say_so(drafted, sessions):
@@ -256,14 +256,14 @@ def test_a_changed_email_needs_a_new_approval(drafted, sessions):
     task = change(drafted, "Please explain the new premium.").json()
     assert (task["status"], task["draft_version"]) == ("waiting_for_approval", 2)
     assert decide(drafted, "approved", version=1).status_code == 409  # an approval of the old text
-    assert decide(drafted, "approved", version=2).json()["status"] == "approved"
+    assert decide(drafted, "approved", version=2).json()["status"] == "sent"
     with sessions() as db:
         assert db.query(Approval).one().body == "Please explain the new premium."
 
 
 def test_after_a_restart_you_can_still_approve(drafted, saver, sarvam, monkeypatch):
     monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))
-    assert decide(drafted, "approved").json()["status"] == "approved"
+    assert decide(drafted, "approved").json()["status"] == "sent"
     assert (sarvam.papers_read, sarvam.texts_written) == (2, 1)  # nothing ran twice
 
 
