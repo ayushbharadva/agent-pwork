@@ -7,9 +7,9 @@ Both lists together find more than each one alone.
 
 from sqlalchemy import Text, func, literal_column, select
 from sqlalchemy.dialects.postgresql import TSQUERY
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, contains_eager
 
-from app.models import Chunk, clean_text
+from app.models import Chunk, Document, clean_text
 
 CANDIDATES = 20  # how many each search may suggest
 Ranked = list[tuple[Chunk, int]]  # a chunk and its place: 1 is best
@@ -37,8 +37,9 @@ def by_words(db: Session, owner: int, question: str) -> Ranked:
 
 def ranked(db: Session, query) -> Ranked:
     """Best first. Chunks with the same score share the same place."""
+    query = query.join(Chunk.document).where(Document.safe)  # blocked papers are never found
     query = query.order_by(literal_column("score").desc(), Chunk.id).limit(CANDIDATES)
-    rows = db.execute(query.options(joinedload(Chunk.document))).all()
+    rows = db.execute(query.options(contains_eager(Chunk.document))).all()
     scores = [score for _, score in rows]
     return [(chunk, 1 + scores.index(score)) for chunk, score in rows]
 

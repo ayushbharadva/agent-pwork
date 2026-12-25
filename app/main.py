@@ -106,6 +106,7 @@ class DocumentOut(BaseModel):
     id: int
     filename: str
     status: str
+    safe: bool | None  # false: its text may give orders to an AI, so nothing uses it. Empty: not checked yet
     fields: list[FieldOut]
 
 
@@ -177,9 +178,10 @@ def get_document(document_id: int, db: Database, owner: Owner) -> DocumentOut:
 
 @app.post("/documents/{document_id}/read")
 def read(document_id: int, db: Database, owner: Owner, sarvam: Sarvam, embed: Embedder) -> DocumentOut:
-    """Read the five fields and all the text, and save them. A paper is paid for only once."""
+    """Read the five fields and all the text, check that the text is safe, and save it all. A paper is paid for only once."""
     try:
-        return show(papers.read(db, owner, document_id, sarvam, embed))
+        papers.read(db, owner, document_id, sarvam, embed)
+        return show(papers.check(db, owner, document_id, sarvam))
     except SARVAM_ERRORS as error:
         raise sarvam_failed("read the paper", error) from error
 
@@ -305,6 +307,7 @@ def show(document: Document) -> DocumentOut:
         id=document.id,
         filename=document.filename,
         status=document.status,
+        safe=None if document.unsafe_score is None else document.safe,
         fields=[
             FieldOut(
                 name=field.name,

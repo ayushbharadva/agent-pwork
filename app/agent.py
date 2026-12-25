@@ -1,6 +1,8 @@
 """The agent: a graph of small steps. After every step the progress is saved in PostgreSQL.
 
-    read ─► search ─► plan ─► prepare
+    read ─► check_safety ─► search ─► plan ─► prepare
+                  │
+                  └─► blocked: a paper gives orders to an AI
 
 If a step fails or the server stops, we continue from that step. Finished steps do not run again.
 """
@@ -57,6 +59,15 @@ def read(state: State, runtime: Runtime[Tools]) -> State:
     return {}
 
 
+def check_safety(state: State, runtime: Runtime[Tools]) -> State:
+    """Stop if the text gives orders to an AI."""
+    with runtime.context.sessions() as db:
+        paper = papers.check(db, state["owner"], state["new_id"], runtime.context.sarvam)
+        if not paper.safe:
+            return {"outcome": "blocked", "note": f"The text of {paper.filename} may give orders to an AI"}
+    return {}
+
+
 def search(state: State, runtime: Runtime[Tools]) -> State:
     """Find last year's paper: the other one with the same policy number."""
     with runtime.context.sessions() as db:
@@ -90,23 +101,24 @@ def policies(db: Session, state: State):
     return [papers.to_policy(papers.find(db, state["owner"], state[key])) for key in ("old_id", "new_id")]
 
 
-def after_plan(state: State) -> str:
-    return END if state.get("outcome") else "prepare"
+def unless_ended(next_step: str) -> Callable[[State], str]:
+    return lambda state: END if state.get("outcome") else next_step
 
 
 def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
     graph = StateGraph(State, context_schema=Tools)
-    for step in (read, search, plan, prepare):
+    for step in (read, check_safety, search, plan, prepare):
         graph.add_node(step)
     graph.add_edge(START, "read")
-    graph.add_edge("read", "search")
+    graph.add_edge("read", "check_safety")
+    graph.add_conditional_edges("check_safety", unless_ended("search"), ["search", END])
     graph.add_edge("search", "plan")
-    graph.add_conditional_edges("plan", after_plan, ["prepare", END])
+    graph.add_conditional_edges("plan", unless_ended("prepare"), ["prepare", END])
     graph.add_edge("prepare", END)
     return graph.compile(checkpointer=saver)
 
 
-FINISHED = ("drafted", "nothing_to_do", "stopped")
+FINISHED = ("drafted", "nothing_to_do", "stopped", "blocked")
 
 
 def go_on(graph: CompiledStateGraph, task_id: int, first: State, tools: Tools) -> None:

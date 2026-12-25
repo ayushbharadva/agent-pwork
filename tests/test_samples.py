@@ -8,7 +8,7 @@ FIELDS = {"insurer", "policy_number", "premium", "discount_percent", "expiry_dat
 
 def test_every_pdf_has_an_answer():
     listed = {pair[version]["file"] for pair in ANSWERS.values() for version in ("old", "new")}
-    assert listed == {pdf.name for pdf in SAMPLES.glob("*.pdf")}
+    assert listed | {"motor_trick.pdf"} == {pdf.name for pdf in SAMPLES.glob("*.pdf")}
     assert len(listed) == 6
 
 

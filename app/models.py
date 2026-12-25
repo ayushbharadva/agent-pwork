@@ -5,10 +5,12 @@ from datetime import datetime
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, Computed, ForeignKey, Index, MetaData, UniqueConstraint, func, literal_column
 from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime
 
 from app.embedder import SIZE
+from app.safety import UNSAFE_LIMIT
 
 
 def clean_text(text):
@@ -54,6 +56,7 @@ class Document(Base):
     stored_name: Mapped[str] = mapped_column(unique=True)  # the safe name on our disk
     status: Mapped[str] = mapped_column(default="uploaded")
     indexed: Mapped[bool] = mapped_column(default=False)  # True when its text can be searched
+    unsafe_score: Mapped[float | None]  # 0 to 1: does its text give orders to an AI? Empty until checked
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     fields: Mapped[list["DocumentField"]] = relationship(
@@ -62,6 +65,16 @@ class Document(Base):
     chunks: Mapped[list["Chunk"]] = relationship(
         order_by="Chunk.id", cascade="all, delete-orphan", back_populates="document"
     )
+
+    @hybrid_property
+    def safe(self) -> bool:
+        """Also works inside a search. A paper that was never checked is not safe."""
+        return self.unsafe_score is not None and self.unsafe_score < UNSAFE_LIMIT
+
+    @safe.inplace.expression
+    @classmethod
+    def _safe(cls):
+        return func.coalesce(cls.unsafe_score < UNSAFE_LIMIT, False)
 
 
 class Task(Base):

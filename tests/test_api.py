@@ -22,7 +22,7 @@ def saved_files():
 def test_a_good_file_is_saved(api):
     response = upload(api)
     assert response.status_code == 201
-    assert response.json() == {"id": 1, "filename": "motor_old.pdf", "status": "uploaded", "fields": []}
+    assert response.json() == {"id": 1, "filename": "motor_old.pdf", "status": "uploaded", "safe": None, "fields": []}
     assert [file.read_bytes() for file in saved_files()] == [(SAMPLES / "motor_old.pdf").read_bytes()]
 
 
@@ -103,6 +103,26 @@ def test_if_the_text_fails_the_fields_are_kept_and_not_paid_for_again(api, sarva
     sarvam.parse_status = "completed"
     assert api.post(f"/documents/{document_id}/read").status_code == 200
     assert (sarvam.papers_read, sarvam.texts_read) == (1, 2)
+
+
+def test_a_paper_that_gives_orders_to_an_ai_is_never_used(api):
+    old, trick = upload_and_read(api, "motor_old.pdf"), upload_and_read(api, "motor_trick.pdf")
+    assert api.get(f"/documents/{old}").json()["safe"] is True
+    assert api.get(f"/documents/{trick}").json()["safe"] is False
+    assert search(api, "MH-4471") == ["motor_old.pdf"]
+    refused = api.post("/compare", json={"old_document_id": old, "new_document_id": trick})
+    assert refused.status_code == 409
+    assert "blocked" in refused.json()["detail"]
+
+
+def test_a_paper_that_was_not_checked_is_not_used(api, sarvam, monkeypatch):
+    def broken(**_):
+        raise TimeoutError
+
+    monkeypatch.setattr(sarvam, "create", broken)
+    document_id = upload(api).json()["id"]
+    assert api.post(f"/documents/{document_id}/read").status_code == 502
+    assert search(api, "MH-4471") == []
 
 
 def test_another_user_cannot_see_or_use_my_paper(api, monkeypatch):
@@ -202,7 +222,7 @@ def test_search_finds_the_right_paper(api):
 def test_search_finds_exact_codes_and_amounts(sessions, question):
     with sessions() as db:
         for name, text in [("a", "Policy MH-4471 costs 9,200"), ("b", "Policy HL-20815 costs 9,300"), ("c", "Policy")]:
-            document = Document(user_id=1, filename=name, stored_name=name)
+            document = Document(user_id=1, filename=name, stored_name=name, unsafe_score=0)
             document.chunks = [Chunk(user_id=1, page=1, text=text, embedding=[1.0] * 768)]
             db.add(document)
         db.flush()

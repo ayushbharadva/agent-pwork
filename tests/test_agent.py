@@ -38,6 +38,17 @@ def test_after_an_error_only_the_failed_step_runs_again(api, sarvam, saver, monk
     assert (sarvam.papers_read, sarvam.texts_read) == (2, 2)  # two papers, each read once
 
 
+def test_a_trick_letter_is_blocked_before_any_email(api, sarvam):
+    task = start(api, "motor_trick.pdf").json()
+    assert task["status"] == "blocked"
+    assert "motor_trick.pdf" in task["note"]
+    assert (task["old_document_id"], task["draft"], sarvam.texts_written) == (None, None, 0)
+
+
+def test_an_old_trick_letter_is_never_picked_as_last_years_paper(api):
+    assert start(api, old="motor_trick.pdf").json()["old_document_id"] is None
+
+
 def test_nothing_got_worse_means_no_email(api, sarvam):
     task = start(api, "home_new.pdf", "home_old.pdf").json()
     assert (task["status"], task["draft"]) == ("nothing_to_do", None)

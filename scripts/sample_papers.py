@@ -24,7 +24,7 @@ def load_pages() -> dict[str, list[Page]]:
     """The text of the samples. Read with Sarvam once (about Rs. 6), then kept in samples/pages.json."""
     if not PAGES.exists():
         client = get_client()
-        files = sorted(SAMPLES.glob("*.pdf"))
+        files = sorted(SAMPLES.glob("*_old.pdf")) + sorted(SAMPLES.glob("*_new.pdf"))
         with ThreadPoolExecutor(max_workers=6) as pool:
             texts = pool.map(lambda file: read_text(client, file), files)
         saved = {file.stem: [asdict(page) for page in pages] for file, pages in zip(files, texts, strict=True)}
@@ -42,7 +42,7 @@ def samples_in_database() -> Iterator[tuple[Session, int]]:
         owner = User(email="scores@localhost")
         db.add(owner)
         db.flush()
-        documents = {name: Document(user_id=owner.id, filename=name, stored_name=f"score-{name}") for name in papers}
+        documents = {name: Document(user_id=owner.id, filename=name, stored_name=f"score-{name}", unsafe_score=0) for name in papers}
         db.add_all(documents.values())
         for (name, _, piece), vector in zip(pieces, vectors, strict=True):
             documents[name].chunks.append(

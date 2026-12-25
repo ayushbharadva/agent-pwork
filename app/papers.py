@@ -11,6 +11,7 @@ from app.embedder import Embed, as_paper
 from app.models import Chunk, Document, DocumentField
 from app.policy import Policy
 from app.reader import ReadField, read_paper, read_text
+from app.safety import unsafe_score
 
 
 class PaperNotFound(Exception):
@@ -55,6 +56,18 @@ def read(db: Session, owner: int, document_id: int, sarvam: SarvamAI, embed: Emb
     return document
 
 
+def check(db: Session, owner: int, document_id: int, sarvam: SarvamAI) -> Document:
+    """Look for hidden orders in the text, once per paper. Until then, nothing may use the paper."""
+    document = find(db, owner, document_id, lock=True)
+    if document.unsafe_score is None:
+        pages: dict[int, str] = {}
+        for chunk in document.chunks:
+            pages[chunk.page] = pages.get(chunk.page, "") + chunk.text + "\n"
+        document.unsafe_score = unsafe_score(sarvam, list(pages.values()))
+    db.commit()
+    return document
+
+
 def make_chunks(document: Document, sarvam: SarvamAI, embed: Embed) -> list[Chunk]:
     """Read the text, cut it into pieces, and turn each piece into numbers."""
     pages = read_text(sarvam, storage.file_path(document.stored_name))
@@ -96,13 +109,15 @@ def to_policy(document: Document) -> Policy:
     """Refuse to compare facts that nobody has checked."""
     if document.status != "read":
         raise NotReady(f"Read document {document.id} first")
+    if not document.safe:
+        raise NotReady(f"Document {document.id} is blocked: its text may give orders to an AI")
     if reasons := reasons_to_confirm(document):
         raise NotReady(f"Confirm these fields of document {document.id} first: {', '.join(reasons)}")
     return Policy(**{field.name: field.value for field in document.fields})
 
 
 def same_policy(db: Session, document: Document) -> list[Document]:
-    """Your other papers with the same policy number."""
+    """Your other safe papers with the same policy number."""
     number = next((field.value for field in document.fields if field.name == "policy_number"), None)
     query = (
         select(Document)
@@ -110,6 +125,7 @@ def same_policy(db: Session, document: Document) -> list[Document]:
         .where(
             Document.user_id == document.user_id,
             Document.id != document.id,
+            Document.safe,
             DocumentField.name == "policy_number",
             DocumentField.value == number,
         )
