@@ -6,6 +6,7 @@ import pytest
 
 from app.agent import build
 from app.main import app, current_user, get_graph
+from app.models import Approval
 from tests.fakes import MOTOR_EMAIL, upload, upload_and_read
 
 
@@ -20,10 +21,18 @@ def reply(api, answer, question_id=None):
     return api.post("/tasks/1/answer", json={"question_id": question_id, "answer": answer})
 
 
+def decide(api, decision, version=1):
+    return api.post("/tasks/1/decision", json={"draft_version": version, "decision": decision})
+
+
+def change(api, body, version=1):
+    return api.put("/tasks/1/draft", json={"draft_version": version, "subject": "My policy", "body": body})
+
+
 def test_one_run_goes_from_paper_to_draft(api):
     assert start(api).status_code == 201
     task = reply(api, "no").json()
-    assert (task["status"], task["new_document_id"], task["old_document_id"]) == ("drafted", 2, 1)
+    assert (task["status"], task["new_document_id"], task["old_document_id"]) == ("waiting_for_approval", 2, 1)
     assert task["changes"][0].startswith("Premium went up by ₹1,400")
     assert task["draft"]["body"].endswith("Regards,\nR. Mehta")
     assert api.get("/tasks/1").json() == task
@@ -39,7 +48,7 @@ def test_after_an_error_only_the_failed_step_runs_again(api, sarvam, saver, monk
 
     monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))  # like a restarted server
     sarvam.reply = MOTOR_EMAIL
-    assert api.post("/tasks/1/continue").json()["status"] == "drafted"
+    assert api.post("/tasks/1/continue").json()["status"] == "waiting_for_approval"
     assert (sarvam.papers_read, sarvam.texts_read) == (2, 2)  # two papers, each read once
 
 
@@ -75,6 +84,8 @@ def test_another_user_cannot_see_or_start_my_task(api, monkeypatch):
     assert api.get("/tasks/1").status_code == 404
     assert api.post("/tasks/1/continue").status_code == 404
     assert reply(api, "no", "claim").status_code == 404
+    assert decide(api, "approved").status_code == 404
+    assert change(api, "New text").status_code == 404
     assert api.post("/tasks", json={"document_id": 2}).status_code == 404
     # The old paper of another person is never used, even with the same policy number.
     task = api.post("/tasks", json={"document_id": upload(api, name="motor_new.pdf").json()["id"]}).json()
@@ -155,3 +166,67 @@ def test_a_trick_paper_that_you_choose_is_blocked_too(api):
     start(api, old=None)
     trick = upload(api, name="motor_trick.pdf").json()["id"]
     assert reply(api, str(trick)).json()["status"] == "blocked"
+
+
+# Approval
+
+
+@pytest.fixture
+def drafted(api):
+    start(api)
+    reply(api, "no")
+    return api
+
+
+@pytest.mark.parametrize("decision", ["approved", "rejected"])
+def test_your_decision_is_saved_with_the_exact_text(drafted, sessions, decision):
+    draft = drafted.get("/tasks/1").json()["draft"]
+    assert decide(drafted, decision).json()["status"] == decision
+    with sessions() as db:
+        (row,) = db.query(Approval).all()
+        assert (row.task_id, row.draft_version, row.decision) == (1, 1, decision)
+        assert {"subject": row.subject, "body": row.body} == draft
+
+
+def test_nothing_is_approved_until_you_say_so(drafted, sessions):
+    assert drafted.post("/tasks/1/continue").json()["status"] == "waiting_for_approval"
+    with sessions() as db:
+        assert db.query(Approval).count() == 0
+
+
+def test_a_changed_email_needs_a_new_approval(drafted, sessions):
+    task = change(drafted, "Please explain the new premium.").json()
+    assert (task["status"], task["draft_version"]) == ("waiting_for_approval", 2)
+    assert decide(drafted, "approved", version=1).status_code == 409  # an approval of the old text
+    assert decide(drafted, "approved", version=2).json()["status"] == "approved"
+    with sessions() as db:
+        assert db.query(Approval).one().body == "Please explain the new premium."
+
+
+def test_after_a_restart_you_can_still_approve(drafted, saver, sarvam, monkeypatch):
+    monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))
+    assert decide(drafted, "approved").json()["status"] == "approved"
+    assert (sarvam.papers_read, sarvam.texts_written) == (2, 1)  # nothing ran twice
+
+
+def test_two_approvals_at_the_same_time_count_once(drafted, sessions):
+    with ThreadPoolExecutor(2) as pool:
+        codes = sorted(pool.map(lambda _: decide(drafted, "approved").status_code, range(2)))
+    assert codes == [200, 409]
+    with sessions() as db:
+        assert db.query(Approval).count() == 1
+
+
+def test_a_finished_task_cannot_change(drafted):
+    decide(drafted, "rejected")
+    assert decide(drafted, "approved").status_code == 409
+    assert change(drafted, "New text").status_code == 409
+    assert drafted.post("/tasks/1/continue").json()["status"] == "rejected"
+
+
+def test_an_answer_cannot_approve_an_email(drafted):
+    assert reply(drafted, "approved", "approval").status_code == 409
+
+
+def test_an_empty_email_is_refused(drafted):
+    assert change(drafted, "  ").status_code == 422

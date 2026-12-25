@@ -5,6 +5,12 @@
       │           └─► blocked          │
       └───────────── ask_you ◄─────────┘  a fact is missing
 
+    prepare ─► approval ─► save_decision
+                ▲    │
+                └────┘ you changed the text, so you must approve again
+
+It pauses at ask_you and approval. Nothing is sent: sending comes in Phase 7.
+
 If a step fails or the server stops, we continue from that step. Finished steps do not run again.
 """
 
@@ -23,13 +29,14 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from sarvamai import SarvamAI
 from sqlalchemy import make_url
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app import papers
 from app.comparer import compare
 from app.drafter import draft_email
 from app.embedder import Embed
-from app.models import Document
+from app.models import Approval, Document
 
 
 class Question(TypedDict, total=False):
@@ -45,6 +52,7 @@ class Question(TypedDict, total=False):
 class State(TypedDict, total=False):
     """What the agent remembers. Only simple values, because it is saved after every step."""
 
+    task_id: int
     owner: int
     your_name: str | None
     new_id: int  # the renewal letter
@@ -54,6 +62,8 @@ class State(TypedDict, total=False):
     made_claim: bool | None  # last year. Empty when it does not matter
     changes: list[str]
     draft: dict[str, str]
+    draft_version: int  # goes up with every change of the text
+    decision: str | None  # "approved" or "rejected"
     outcome: str  # how it ended. Empty while there is work left
     note: str  # why it ended
 
@@ -146,7 +156,25 @@ def prepare(state: State, runtime: Runtime[Tools]) -> State:
     with runtime.context.sessions() as db:
         changes = compare(*policies(db, state))
     draft = draft_email(runtime.context.sarvam, changes, state["your_name"], state.get("made_claim"))
-    return {"draft": draft.model_dump(), "outcome": "drafted"}
+    return {"draft": draft.model_dump(), "draft_version": 1}
+
+
+def approval(state: State) -> State:
+    """Pause until you approve, reject or change the email."""
+    choice = interrupt({"id": APPROVAL, "draft_version": state["draft_version"]})
+    if new_draft := choice.get("draft"):
+        return {"draft": new_draft, "draft_version": state["draft_version"] + 1, "decision": None}
+    return {"decision": choice["decision"]}
+
+
+def save_decision(state: State, runtime: Runtime[Tools]) -> State:
+    """Write down what you decided, together with the exact text."""
+    row = {key: state[key] for key in ("task_id", "draft_version", "decision")} | state["draft"]
+    with runtime.context.sessions() as db:
+        # If the server stopped right after saving, this step runs again and must not save twice.
+        db.execute(insert(Approval).values(row).on_conflict_do_nothing())
+        db.commit()
+    return {"outcome": state["decision"]}
 
 
 def given_papers(state: State) -> list[int]:
@@ -190,7 +218,7 @@ def unless_ended(next_step: str) -> Callable[[State], str]:
 
 def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
     graph = StateGraph(State, context_schema=Tools)
-    for step in (read, check_safety, search, plan, ask_you, prepare):
+    for step in (read, check_safety, search, plan, ask_you, prepare, approval, save_decision):
         graph.add_node(step)
     graph.add_edge(START, "read")
     graph.add_edge("read", "check_safety")
@@ -198,11 +226,18 @@ def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
     graph.add_edge("search", "plan")
     graph.add_conditional_edges("plan", after_plan, ["ask_you", "prepare", END])
     graph.add_edge("ask_you", "read")  # with a new fact, look at everything again. Finished work is free
-    graph.add_edge("prepare", END)
+    graph.add_edge("prepare", "approval")
+    graph.add_conditional_edges(
+        "approval",
+        lambda state: "save_decision" if state["decision"] else "approval",
+        ["approval", "save_decision"],
+    )
+    graph.add_edge("save_decision", END)
     return graph.compile(checkpointer=saver)
 
 
-FINISHED = ("drafted", "nothing_to_do", "blocked")
+FINISHED = ("approved", "rejected", "nothing_to_do", "blocked")
+APPROVAL = "approval"
 
 
 def go_on(graph: CompiledStateGraph, task_id: int, first: State, tools: Tools) -> None:
@@ -214,10 +249,20 @@ def go_on(graph: CompiledStateGraph, task_id: int, first: State, tools: Tools) -
     graph.invoke(first if now == "new" else None, thread(task_id), context=tools, durability="sync")
 
 
+def decide(graph: CompiledStateGraph, task_id: int, draft_version: int, choice: dict, tools: Tools) -> None:
+    """Your decision about the email: {"decision": "approved"}, {"decision": "rejected"} or {"draft": new text}."""
+    pause = waiting_for(graph, task_id)
+    if pause is None or pause["id"] != APPROVAL:
+        raise NotWaiting("There is no email waiting for your approval")
+    if pause["draft_version"] != draft_version:  # you were looking at an older text
+        raise NotWaiting(f"The email has changed. Look at version {pause['draft_version']} first")
+    graph.invoke(Command(resume=choice), thread(task_id), context=tools, durability="sync")
+
+
 def answer(graph: CompiledStateGraph, task_id: int, question_id: str, text: str, tools: Tools) -> None:
     """Give your answer to the open question, and let the agent go on."""
     question = waiting_for(graph, task_id)
-    if question is None or question["id"] != question_id:  # for example, a second click
+    if question is None or question["id"] == APPROVAL or question["id"] != question_id:  # for example, a second click
         raise NotWaiting("The agent is not waiting for an answer to this question")
     try:
         text = check_answer(saved_state(graph, task_id), question, text.strip(), tools)
@@ -243,7 +288,7 @@ def check_answer(state: State, question: Question, text: str, tools: Tools) -> s
     return text
 
 
-def waiting_for(graph: CompiledStateGraph, task_id: int) -> Question | None:
+def waiting_for(graph: CompiledStateGraph, task_id: int) -> dict | None:
     pauses = graph.get_state(thread(task_id)).interrupts
     return pauses[0].value if pauses else None
 
@@ -253,7 +298,7 @@ def status(graph: CompiledStateGraph, task_id: int) -> str:
     if not snapshot.next and not snapshot.values:
         return "new"
     if snapshot.interrupts:
-        return "waiting_for_answer"
+        return "waiting_for_approval" if snapshot.interrupts[0].value["id"] == APPROVAL else "waiting_for_answer"
     return snapshot.values.get("outcome") or "unfinished"
 
 

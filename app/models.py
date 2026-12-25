@@ -89,6 +89,24 @@ class Task(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Approval(Base):
+    """Your decision about one exact email. It keeps the text, so we can always see what you approved."""
+
+    __tablename__ = "approvals"
+    __table_args__ = (
+        UniqueConstraint("task_id"),  # one decision per task, even if a step runs twice
+        CheckConstraint("decision IN ('approved', 'rejected')", name="decision"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
+    draft_version: Mapped[int]
+    subject: Mapped[str]
+    body: Mapped[str]
+    decision: Mapped[str]
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class DocumentField(Base):
     """One fact read from a paper, such as the premium."""
 

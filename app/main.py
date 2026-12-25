@@ -7,7 +7,7 @@ Then open http://127.0.0.1:8000/docs
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
@@ -79,6 +79,15 @@ class AnswerIn(BaseModel):
     answer: str = Field(max_length=500)
 
 
+class DecisionIn(BaseModel):
+    draft_version: int  # the version you looked at
+    decision: Literal["approved", "rejected"]
+
+
+class NewDraftIn(Email):
+    draft_version: int  # the version you changed
+
+
 class QuestionOut(BaseModel):
     id: str
     text: str
@@ -94,6 +103,7 @@ class TaskOut(BaseModel):
     changes: list[str]
     question: QuestionOut | None  # answer it with POST /tasks/{id}/answer
     draft: Email | None
+    draft_version: int | None
 
 
 @app.exception_handler(papers.PaperNotFound)
@@ -282,9 +292,23 @@ def answer_task(task_id: int, reply: AnswerIn, db: Database, owner: Owner, graph
     )
 
 
+@app.put("/tasks/{task_id}/draft")
+def change_draft(task_id: int, new: NewDraftIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+    """Change the email yourself. The new text needs a new approval."""
+    choice = {"draft": new.model_dump(include={"subject", "body"})}
+    return run(db, owner, task_id, graph, lambda _: agent.decide(graph, task_id, new.draft_version, choice, tools))
+
+
+@app.post("/tasks/{task_id}/decision")
+def decide(task_id: int, reply: DecisionIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+    """Approve or reject the email. Nothing is sent yet: sending comes in Phase 7."""
+    choice = {"decision": reply.decision}
+    return run(db, owner, task_id, graph, lambda _: agent.decide(graph, task_id, reply.draft_version, choice, tools))
+
+
 def go_on(graph: CompiledStateGraph, tools: agent.Tools) -> Callable[[Task], None]:
     def step(task: Task) -> None:
-        first = {"owner": task.user_id, "new_id": task.document_id, "your_name": task.your_name}
+        first = {"task_id": task.id, "owner": task.user_id, "new_id": task.document_id, "your_name": task.your_name}
         agent.go_on(graph, task.id, first, tools)
 
     return step
@@ -308,16 +332,17 @@ def find_task(db: Session, owner: int, task_id: int, lock: bool = False) -> Task
 
 
 def show_task(task: Task, graph: CompiledStateGraph) -> TaskOut:
-    state = agent.saved_state(graph, task.id)
+    state, status = agent.saved_state(graph, task.id), agent.status(graph, task.id)
     return TaskOut(
         id=task.id,
-        status=agent.status(graph, task.id),
+        status=status,
         note=state.get("note"),
         new_document_id=task.document_id,
         old_document_id=state.get("old_id"),
         changes=state.get("changes", []),
-        question=agent.waiting_for(graph, task.id),
+        question=agent.waiting_for(graph, task.id) if status == "waiting_for_answer" else None,
         draft=state.get("draft"),
+        draft_version=state.get("draft_version"),
     )
 
 
