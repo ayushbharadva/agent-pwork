@@ -1,0 +1,74 @@
+"""A fake Sarvam and small helpers, so tests of the API and the agent cost nothing."""
+
+import json
+import re
+import zlib
+from pathlib import Path
+from types import SimpleNamespace
+
+SAMPLES = Path(__file__).parent.parent / "samples"
+ANSWERS = json.loads((SAMPLES / "answers.json").read_text())
+FACTS = {
+    (SAMPLES / pair[version]["file"]).read_bytes(): pair[version]["fields"]
+    for pair in ANSWERS.values()
+    for version in ("old", "new")
+}
+MOTOR_EMAIL = {"subject": "Policy MH-4471", "body": "MH-4471 went from ₹7,800 to ₹9,200 and the discount is gone. Why?"}
+
+
+class FakeSarvam:
+    """Gives the correct answers for our samples. A test can change how it behaves."""
+
+    def __init__(self):
+        self.doc_ai = self.chat = self
+        self.confidence, self.status, self.reply = 0.99, "completed", MOTOR_EMAIL
+        self.papers_read = self.texts_read = self.texts_written = 0
+        self.parse_status = "completed"
+
+    def extract(self, file, **_):
+        self.papers_read += 1
+        self.facts = FACTS[file[0][1]]
+        return SimpleNamespace(job_id="job-1")
+
+    def parse(self, file, **_):
+        self.texts_read += 1
+        self.facts = FACTS[file[0][1]]
+        return SimpleNamespace(job_id="job-text")
+
+    def get_status(self, job_id):
+        return SimpleNamespace(status=self.parse_status if job_id == "job-text" else self.status)
+
+    def get_results(self, job_id):
+        if job_id == "job-text":
+            lines = [f"{name}: {value}" for name, value in self.facts.items()]
+            blocks = [SimpleNamespace(text=line, reading_order=number) for number, line in enumerate(lines)]
+            page = SimpleNamespace(page_num=1, blocks=blocks)
+            return SimpleNamespace(documents=[SimpleNamespace(pages=[page])])
+        notes = {name: {"confidence": self.confidence, "sources": [{"page_num": 1}]} for name in self.facts}
+        return SimpleNamespace(result=self.facts, annotations=notes)
+
+    def completions_v2(self, **_):
+        self.texts_written += 1
+        message = SimpleNamespace(content=json.dumps(self.reply))
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+def fake_embed(texts):
+    """Same word, same number. Texts that share words end up close together."""
+    vectors = []
+    for text in texts:
+        vector = [0.0] * 768
+        for word in re.findall(r"\w+", text.lower()):
+            vector[zlib.crc32(word.encode()) % 768] += 1.0
+        vectors.append(vector)
+    return vectors
+
+
+def upload(api, content=None, name="motor_old.pdf"):
+    return api.post("/documents", files={"file": (name, content or (SAMPLES / name).read_bytes())})
+
+
+def upload_and_read(api, name):
+    document_id = upload(api, name=name).json()["id"]
+    assert api.post(f"/documents/{document_id}/read").status_code == 200
+    return document_id

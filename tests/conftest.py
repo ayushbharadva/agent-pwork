@@ -3,11 +3,18 @@
 import pytest
 from alembic import command
 from alembic.config import Config
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app import config
+from app.agent import build, open_saver
+from app.db import get_db, get_sessions
+from app.embedder import get_embedder
+from app.main import app, get_graph
+from app.sarvam import get_client
+from tests.fakes import FakeSarvam, fake_embed
 
 TEST_URL = make_url(config.DATABASE_URL).set(database="pwork_test")
 
@@ -33,11 +40,39 @@ def test_engine():
     engine.dispose()
 
 
+@pytest.fixture(scope="session")
+def saver(test_engine):
+    """Where the agent saves its progress during tests."""
+    with open_saver(TEST_URL.render_as_string(hide_password=False)) as saver:
+        yield saver
+
+
 @pytest.fixture
-def sessions(test_engine):
+def sessions(test_engine, saver):
     """Every test starts with empty tables."""
     with test_engine.begin() as connection:
         connection.execute(text("TRUNCATE documents RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE agent.checkpoints, agent.checkpoint_blobs, agent.checkpoint_writes"))
         connection.execute(text("DELETE FROM users WHERE id > 1"))
         connection.execute(text("INSERT INTO users (id, email) VALUES (2, 'someone@else')"))
     return sessionmaker(test_engine, expire_on_commit=False)
+
+
+@pytest.fixture
+def sarvam():
+    return FakeSarvam()
+
+
+@pytest.fixture
+def api(sessions, saver, sarvam, monkeypatch, tmp_path):
+    def test_db():
+        with sessions() as session:
+            yield session
+
+    monkeypatch.setattr(config, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setitem(app.dependency_overrides, get_db, test_db)
+    monkeypatch.setitem(app.dependency_overrides, get_sessions, lambda: sessions)
+    monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))
+    monkeypatch.setitem(app.dependency_overrides, get_client, lambda: sarvam)
+    monkeypatch.setitem(app.dependency_overrides, get_embedder, lambda: fake_embed)
+    return TestClient(app)

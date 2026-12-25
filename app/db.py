@@ -15,3 +15,8 @@ def get_db() -> Iterator[Session]:
     """One session per request. If the request fails before commit, nothing is saved."""
     with SessionLocal() as session:
         yield session
+
+
+def get_sessions() -> sessionmaker[Session]:
+    """For the agent: each of its steps opens and closes its own session."""
+    return SessionLocal

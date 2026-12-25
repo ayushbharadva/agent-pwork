@@ -5,30 +5,40 @@ Then open http://127.0.0.1:8000/docs
 """
 
 import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, ConfigDict, Field
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import storage
+from app import agent, config, papers, storage
 from app.answerer import answer_question
-from app.chunker import split, title_of
-from app.checker import fields_to_confirm, invalid_fields
 from app.comparer import compare
-from app.db import get_db
+from app.db import get_db, get_sessions
 from app.drafter import Email, draft_email
-from app.embedder import Embed, as_paper, as_question, get_embedder
-from app.models import Chunk, Document, DocumentField
-from app.policy import Policy
-from app.reader import ReadField, read_paper, read_text
+from app.embedder import Embed, as_question, get_embedder
+from app.models import Chunk, Document, Task
 from app.sarvam import get_client
 from app.search import search
 
-app = FastAPI(title="agent-pwork")
+
+@asynccontextmanager
+async def start(app: FastAPI) -> AsyncIterator[None]:
+    """Runs once when the server starts, and closes the connection when it stops."""
+    with agent.open_saver(config.DATABASE_URL) as saver:
+        app.state.graph = agent.build(saver)
+        yield
+
+
+app = FastAPI(title="agent-pwork", lifespan=start)
 Database = Annotated[Session, Depends(get_db)]
 Sarvam = Annotated[SarvamAI, Depends(get_client)]
 Embedder = Annotated[Embed, Depends(get_embedder)]
@@ -41,8 +51,47 @@ def current_user() -> int:
 
 Owner = Annotated[int, Depends(current_user)]
 
+
+def get_graph(request: Request) -> CompiledStateGraph:
+    return request.app.state.graph
+
+
+def get_tools(
+    sarvam: Sarvam, embed: Embedder, sessions: Annotated[Callable[[], Session], Depends(get_sessions)]
+) -> agent.Tools:
+    return agent.Tools(sarvam, embed, sessions)
+
+
+Graph = Annotated[CompiledStateGraph, Depends(get_graph)]
+Tools = Annotated[agent.Tools, Depends(get_tools)]
+
 # Everything that can go wrong while we talk to Sarvam. DraftError and AnswerError are RuntimeErrors.
 SARVAM_ERRORS = (ApiError, httpx.HTTPError, RuntimeError, TimeoutError)
+
+
+class TaskIn(BaseModel):
+    document_id: int  # the renewal letter
+    your_name: str | None = None
+
+
+class TaskOut(BaseModel):
+    id: int
+    status: str
+    note: str | None  # why it ended
+    new_document_id: int
+    old_document_id: int | None
+    changes: list[str]
+    draft: Email | None
+
+
+@app.exception_handler(papers.PaperNotFound)
+def not_found(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, 404)
+
+
+@app.exception_handler(papers.NotReady)
+def not_ready(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, 409)
 
 
 class FieldOut(BaseModel):
@@ -123,69 +172,32 @@ def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
 @app.get("/documents/{document_id}")
 def get_document(document_id: int, db: Database, owner: Owner) -> DocumentOut:
     """See a paper and its fields."""
-    return show(find(db, owner, document_id))
+    return show(papers.find(db, owner, document_id))
 
 
 @app.post("/documents/{document_id}/read")
 def read(document_id: int, db: Database, owner: Owner, sarvam: Sarvam, embed: Embedder) -> DocumentOut:
     """Read the five fields and all the text, and save them. A paper is paid for only once."""
-    # The lock makes a second click wait, so we never pay twice for the same paper.
-    # Each part is saved by itself: if the second fails, trying again does not repeat the first.
-    document = find(db, owner, document_id, lock=True)
-    if document.status == "uploaded":
-        try:
-            fields = read_paper(sarvam, storage.file_path(document.stored_name))
-        except SARVAM_ERRORS as error:
-            raise sarvam_failed("read the paper", error) from error
-        document.fields = [
-            DocumentField(
-                name=field.name,
-                value=None if field.value is None else str(field.value),
-                confidence=field.confidence,
-                page=field.page,
-            )
-            for field in fields
-        ]
-        document.status = "read"
-        db.commit()
-
-    document = find(db, owner, document_id, lock=True)
-    if not document.indexed:
-        try:
-            document.chunks = make_chunks(document, sarvam, embed)
-        except SARVAM_ERRORS as error:
-            raise sarvam_failed("prepare the paper for search", error) from error
-        document.indexed = True
-        db.commit()
-    return show(document)
+    try:
+        return show(papers.read(db, owner, document_id, sarvam, embed))
+    except SARVAM_ERRORS as error:
+        raise sarvam_failed("read the paper", error) from error
 
 
 @app.patch("/documents/{document_id}/fields")
 def confirm_fields(document_id: int, corrections: Corrections, db: Database, owner: Owner) -> DocumentOut:
     """Confirm or correct fields that the AI was not sure about."""
-    document = find(db, owner, document_id, lock=True)
-    if document.status != "read":
-        raise HTTPException(409, f"Read document {document_id} first")
-
-    new_values = corrections.model_dump(exclude_none=True)
-    values = {field.name: field.value for field in document.fields} | new_values
-    wrong = invalid_fields([ReadField(name, value, 1, None) for name, value in values.items()])
-    if bad := sorted(wrong & new_values.keys()):
-        raise HTTPException(422, f"Not a valid value: {', '.join(bad)}")
-
-    for field in document.fields:
-        if field.name in new_values:
-            field.value = new_values[field.name].strip()
-            field.confirmed = True
-    db.commit()
-    return show(document)
+    try:
+        return show(papers.confirm(db, owner, document_id, corrections.model_dump(exclude_none=True)))
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
 
 
 @app.post("/compare")
 def compare_documents(request: CompareIn, db: Database, owner: Owner, sarvam: Sarvam) -> CompareOut:
     """Find what changed and draft the email. Nothing is sent."""
-    old = to_policy(find(db, owner, request.old_document_id))
-    new = to_policy(find(db, owner, request.new_document_id))
+    old = papers.to_policy(papers.find(db, owner, request.old_document_id))
+    new = papers.to_policy(papers.find(db, owner, request.new_document_id))
     try:
         changes = compare(old, new)
     except ValueError as error:
@@ -217,6 +229,62 @@ def ask(request: QuestionIn, db: Database, owner: Owner, sarvam: Sarvam, embed: 
     return AnswerOut(answer=answer, sources=[to_source(chunk) for chunk in sources])
 
 
+@app.post("/tasks", status_code=201)
+def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+    """Let the agent handle a renewal letter. Starting twice gives you the same task."""
+    papers.find(db, owner, request.document_id, lock=True)
+    newest = select(Task).where(Task.document_id == request.document_id).order_by(Task.id.desc()).limit(1)
+    task = db.scalar(newest)
+    if task is None or agent.status(graph, task.id) in agent.FINISHED:
+        task = Task(user_id=owner, document_id=request.document_id, your_name=request.your_name)
+        db.add(task)
+    db.commit()
+    return run(db, owner, task.id, graph, tools)
+
+
+@app.get("/tasks/{task_id}")
+def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
+    """See how far the agent is."""
+    return show_task(find_task(db, owner, task_id), graph)
+
+
+@app.post("/tasks/{task_id}/continue")
+def continue_task(task_id: int, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+    """Go on after an error or a restart. Finished steps do not run again."""
+    return run(db, owner, task_id, graph, tools)
+
+
+def run(db: Session, owner: int, task_id: int, graph: CompiledStateGraph, tools: agent.Tools) -> TaskOut:
+    task = find_task(db, owner, task_id, lock=True)  # a second click waits here
+    first = {"owner": owner, "new_id": task.document_id, "your_name": task.your_name}
+    try:
+        agent.go_on(graph, task.id, first, tools)
+    except SARVAM_ERRORS as error:
+        raise sarvam_failed(f"finish task {task.id}. Your progress is saved", error) from error
+    return show_task(task, graph)
+
+
+def find_task(db: Session, owner: int, task_id: int, lock: bool = False) -> Task:
+    # key_share: the agent's own steps may still save rows that point to this task.
+    task = db.get(Task, task_id, with_for_update={"key_share": True} if lock else None)
+    if task is None or task.user_id != owner:
+        raise HTTPException(404, f"Task {task_id} not found")
+    return task
+
+
+def show_task(task: Task, graph: CompiledStateGraph) -> TaskOut:
+    state = agent.saved_state(graph, task.id)
+    return TaskOut(
+        id=task.id,
+        status=agent.status(graph, task.id),
+        note=state.get("note"),
+        new_document_id=task.document_id,
+        old_document_id=state.get("old_id"),
+        changes=state.get("changes", []),
+        draft=state.get("draft"),
+    )
+
+
 def find_chunks(db: Session, owner: int, question: str, embed: Embed) -> list[Chunk]:
     try:
         (vector,) = embed([as_question(question)])
@@ -231,44 +299,8 @@ def to_source(chunk: Chunk) -> Source:
     )
 
 
-def find(db: Session, owner: int, document_id: int, lock: bool = False) -> Document:
-    # populate_existing: after waiting for the lock, load the row again. It may have changed.
-    document = db.get(Document, document_id, with_for_update=lock or None, populate_existing=lock)
-    if document is None or document.user_id != owner:  # do not even say that it exists
-        raise HTTPException(404, f"Document {document_id} not found")
-    return document
-
-
-def make_chunks(document: Document, sarvam: SarvamAI, embed: Embed) -> list[Chunk]:
-    """Read the text, cut it into pieces, and turn each piece into numbers."""
-    pages = read_text(sarvam, storage.file_path(document.stored_name))
-    pieces, title = split(pages), title_of(pages)
-    vectors = embed([as_paper(title, piece.text) for piece in pieces])
-    return [
-        Chunk(user_id=document.user_id, page=piece.page, text=piece.text, embedding=vector)
-        for piece, vector in zip(pieces, vectors, strict=True)
-    ]
-
-
-def reasons_to_confirm(document: Document) -> dict[str, str]:
-    reasons = fields_to_confirm(
-        [ReadField(field.name, field.value, field.confidence, field.page) for field in document.fields]
-    )
-    confirmed = {field.name for field in document.fields if field.confirmed}
-    return {name: reason for name, reason in reasons.items() if name not in confirmed}
-
-
-def to_policy(document: Document) -> Policy:
-    """Refuse to compare facts that nobody has checked."""
-    if document.status != "read":
-        raise HTTPException(409, f"Read document {document.id} first")
-    if reasons := reasons_to_confirm(document):
-        raise HTTPException(409, f"Confirm these fields of document {document.id} first: {', '.join(reasons)}")
-    return Policy(**{field.name: field.value for field in document.fields})
-
-
 def show(document: Document) -> DocumentOut:
-    reasons = reasons_to_confirm(document)
+    reasons = papers.reasons_to_confirm(document)
     return DocumentOut(
         id=document.id,
         filename=document.filename,

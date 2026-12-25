@@ -64,6 +64,18 @@ class Document(Base):
     )
 
 
+class Task(Base):
+    """One job for the agent: "handle this renewal letter". Its progress is saved by LangGraph, under this id."""
+
+    __tablename__ = "tasks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
+    your_name: Mapped[str | None]  # for the end of the email
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class DocumentField(Base):
     """One fact read from a paper, such as the premium."""
 
