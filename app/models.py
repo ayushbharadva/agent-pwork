@@ -88,6 +88,8 @@ class Task(Base):
     your_name: Mapped[str | None]  # for the end of the email
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    document: Mapped[Document] = relationship()
+
 
 class Approval(Base):
     """Your decision about one exact email. It keeps the text, so we can always see what you approved."""

@@ -13,7 +13,9 @@ from tests.fakes import MOTOR_EMAIL, upload, upload_and_read
 def start(api, new="motor_new.pdf", old="motor_old.pdf"):
     if old:
         upload_and_read(api, old)
-    return api.post("/tasks", json={"document_id": upload(api, name=new).json()["id"], "your_name": "R. Mehta"})
+    document_id = upload(api, name=new).json()["id"]
+    task = api.post("/tasks", json={"document_id": document_id, "your_name": "R. Mehta"}).json()
+    return api.post(f"/tasks/{task['id']}/continue")
 
 
 def reply(api, answer, question_id=None):
@@ -30,12 +32,30 @@ def change(api, body, version=1):
 
 
 def test_one_run_goes_from_paper_to_draft(api):
-    assert start(api).status_code == 201
+    assert start(api).status_code == 200
     task = reply(api, "no").json()
     assert (task["status"], task["new_document_id"], task["old_document_id"]) == ("waiting_for_approval", 2, 1)
     assert task["changes"][0].startswith("Premium went up by ₹1,400")
     assert task["draft"]["body"].endswith("Regards,\nR. Mehta")
     assert api.get("/tasks/1").json() == task
+
+
+def test_you_can_follow_the_steps_while_the_agent_works(api, sarvam, monkeypatch):
+    upload_and_read(api, "motor_old.pdf")
+    document_id = upload(api, name="motor_new.pdf").json()["id"]
+    assert api.post("/tasks", json={"document_id": document_id}).json()["status"] == "new"
+
+    seen, check = [], sarvam.create
+
+    def look_while_checking(**request):
+        task = api.get("/tasks/1").json()
+        seen.append((task["status"], task["step"]))
+        return check(**request)
+
+    monkeypatch.setattr(sarvam, "create", look_while_checking)
+    api.post("/tasks/1/continue")
+    assert seen == [("unfinished", "check_safety")]
+    assert api.get("/tasks").json() == [{"id": 1, "filename": "motor_new.pdf", "status": "waiting_for_answer"}]
 
 
 def test_after_an_error_only_the_failed_step_runs_again(api, sarvam, saver, monkeypatch):
@@ -73,7 +93,9 @@ def test_two_clicks_at_the_same_time_give_one_task(api, sarvam):
     upload_and_read(api, "motor_old.pdf")
     document_id = upload(api, name="motor_new.pdf").json()["id"]
     with ThreadPoolExecutor(2) as pool:
-        clicks = list(pool.map(lambda _: api.post("/tasks", json={"document_id": document_id}).json(), range(2)))
+        ids = list(pool.map(lambda _: api.post("/tasks", json={"document_id": document_id}).json()["id"], range(2)))
+        clicks = list(pool.map(lambda _: api.post("/tasks/1/continue").json(), range(2)))
+    assert ids == [1, 1]
     assert clicks[0] == clicks[1]
     assert (sarvam.papers_read, sarvam.texts_read, sarvam.texts_checked) == (2, 2, 2)
 
@@ -88,7 +110,8 @@ def test_another_user_cannot_see_or_start_my_task(api, monkeypatch):
     assert change(api, "New text").status_code == 404
     assert api.post("/tasks", json={"document_id": 2}).status_code == 404
     # The old paper of another person is never used, even with the same policy number.
-    task = api.post("/tasks", json={"document_id": upload(api, name="motor_new.pdf").json()["id"]}).json()
+    assert api.get("/tasks").json() == []
+    task = start(api, old=None).json()
     assert task["old_document_id"] is None
 
 

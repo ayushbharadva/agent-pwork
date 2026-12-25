@@ -96,7 +96,9 @@ class QuestionOut(BaseModel):
 
 class TaskOut(BaseModel):
     id: int
+    filename: str
     status: str
+    step: str | None  # the step that runs now
     note: str | None  # why it ended
     new_document_id: int
     old_document_id: int | None
@@ -104,6 +106,12 @@ class TaskOut(BaseModel):
     question: QuestionOut | None  # answer it with POST /tasks/{id}/answer
     draft: Email | None
     draft_version: int | None
+
+
+class TaskRow(BaseModel):
+    id: int
+    filename: str
+    status: str
 
 
 @app.exception_handler(papers.PaperNotFound)
@@ -260,8 +268,11 @@ def ask(request: QuestionIn, db: Database, owner: Owner, sarvam: Sarvam, embed: 
 
 
 @app.post("/tasks", status_code=201)
-def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
-    """Let the agent handle a renewal letter. Starting twice gives you the same task."""
+def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph) -> TaskOut:
+    """Make a task for a renewal letter. Then call /continue to let the agent work, and GET to follow it.
+
+    Starting twice gives you the same task.
+    """
     papers.find(db, owner, request.document_id, lock=True)
     newest = select(Task).where(Task.document_id == request.document_id).order_by(Task.id.desc()).limit(1)
     task = db.scalar(newest)
@@ -269,7 +280,16 @@ def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph, tools:
         task = Task(user_id=owner, document_id=request.document_id, your_name=request.your_name)
         db.add(task)
     db.commit()
-    return run(db, owner, task.id, graph, go_on(graph, tools))
+    return show_task(task, graph)
+
+
+@app.get("/tasks")
+def list_tasks(db: Database, owner: Owner, graph: Graph) -> list[TaskRow]:
+    """Your 20 newest tasks."""
+    tasks = db.scalars(select(Task).where(Task.user_id == owner).order_by(Task.id.desc()).limit(20))
+    return [
+        TaskRow(id=task.id, filename=task.document.filename, status=agent.status(graph, task.id)) for task in tasks
+    ]
 
 
 @app.get("/tasks/{task_id}")
@@ -280,7 +300,7 @@ def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
 
 @app.post("/tasks/{task_id}/continue")
 def continue_task(task_id: int, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
-    """Go on after an error or a restart. Finished steps do not run again."""
+    """Let the agent work until it needs you. Also after an error: finished steps do not run again."""
     return run(db, owner, task_id, graph, go_on(graph, tools))
 
 
@@ -335,7 +355,9 @@ def show_task(task: Task, graph: CompiledStateGraph) -> TaskOut:
     state, status = agent.saved_state(graph, task.id), agent.status(graph, task.id)
     return TaskOut(
         id=task.id,
+        filename=task.document.filename,
         status=status,
+        step=agent.next_step(graph, task.id),
         note=state.get("note"),
         new_document_id=task.document_id,
         old_document_id=state.get("old_id"),

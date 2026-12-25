@@ -4,3 +4,7 @@ __pycache__/
 .pytest_cache/
 explain/
 uploads/
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo

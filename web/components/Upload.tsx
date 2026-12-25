@@ -1,0 +1,56 @@
+"use client";
+
+import { useId, useState, type DragEvent } from "react";
+import { upload, type Paper } from "@/lib/api";
+
+/** Choose or drop one file. It is uploaded, and the parent decides what happens next. */
+export function Upload({ label, onUploaded }: { label: string; onUploaded: (paper: Paper) => Promise<void> }) {
+  const id = useId();
+  const [over, setOver] = useState(false);
+  const [sending, setSending] = useState("");
+  const [error, setError] = useState("");
+
+  async function send(file: File | undefined) {
+    if (!file || sending) return;
+    setSending(file.name);
+    setError("");
+    try {
+      await onUploaded(await upload(file));
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+    setSending("");
+  }
+
+  function drop(event: DragEvent) {
+    event.preventDefault();
+    setOver(false);
+    send(event.dataTransfer.files[0]);
+  }
+
+  return (
+    <div>
+      <label
+        htmlFor={id}
+        className={over ? "drop over" : "drop"}
+        onDragOver={(event) => (event.preventDefault(), setOver(true))}
+        onDragLeave={() => setOver(false)}
+        onDrop={drop}
+      >
+        <b>{sending ? `Uploading ${sending}…` : label}</b>
+        <span>Drop it here or click to choose. PDF, JPG or PNG, up to 10 MB.</span>
+        <input
+          id={id}
+          type="file"
+          accept=".pdf,.jpg,.jpeg,.png"
+          disabled={!!sending}
+          onChange={(event) => {
+            send(event.target.files?.[0]);
+            event.target.value = ""; // so you can choose the same file again after an error
+          }}
+        />
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}

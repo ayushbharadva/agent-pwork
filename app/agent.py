@@ -302,6 +302,12 @@ def status(graph: CompiledStateGraph, task_id: int) -> str:
     return snapshot.values.get("outcome") or "unfinished"
 
 
+def next_step(graph: CompiledStateGraph, task_id: int) -> str | None:
+    """The step that runs now or runs next, so the screen can show live progress."""
+    steps = graph.get_state(thread(task_id)).next
+    return steps[0] if steps else None
+
+
 def saved_state(graph: CompiledStateGraph, task_id: int) -> State:
     return graph.get_state(thread(task_id)).values
 
