@@ -1,0 +1,237 @@
+"""The whole API with a real database and a fake Sarvam, so the tests cost nothing."""
+
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import config, storage
+from app.db import get_db
+from app.main import app
+from app.sarvam import get_client
+
+SAMPLES = Path(__file__).parent.parent / "samples"
+ANSWERS = json.loads((SAMPLES / "answers.json").read_text())
+FACTS = {
+    (SAMPLES / pair[version]["file"]).read_bytes(): pair[version]["fields"]
+    for pair in ANSWERS.values()
+    for version in ("old", "new")
+}
+MOTOR_EMAIL = {"subject": "Policy MH-4471", "body": "MH-4471 went from ₹7,800 to ₹9,200 and the discount is gone. Why?"}
+
+
+class FakeSarvam:
+    """Gives the correct answers for our samples. A test can change how it behaves."""
+
+    def __init__(self):
+        self.doc_ai = self.chat = self
+        self.confidence, self.status, self.email = 0.99, "completed", MOTOR_EMAIL
+        self.papers_read = self.emails_written = 0
+
+    def extract(self, file, **_):
+        self.papers_read += 1
+        self.facts = FACTS[file[0][1]]
+        return SimpleNamespace(job_id="job-1")
+
+    def get_status(self, job_id):
+        return SimpleNamespace(status=self.status)
+
+    def get_results(self, job_id):
+        notes = {name: {"confidence": self.confidence, "sources": [{"page_num": 1}]} for name in self.facts}
+        return SimpleNamespace(result=self.facts, annotations=notes)
+
+    def completions_v2(self, **_):
+        self.emails_written += 1
+        message = SimpleNamespace(content=json.dumps(self.email))
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+
+@pytest.fixture
+def sarvam():
+    return FakeSarvam()
+
+
+@pytest.fixture
+def api(sessions, sarvam, monkeypatch, tmp_path):
+    def test_db():
+        with sessions() as session:
+            yield session
+
+    monkeypatch.setattr(config, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setitem(app.dependency_overrides, get_db, test_db)
+    monkeypatch.setitem(app.dependency_overrides, get_client, lambda: sarvam)
+    return TestClient(app)
+
+
+def upload(api, content=None, name="motor_old.pdf"):
+    return api.post("/documents", files={"file": (name, content or (SAMPLES / name).read_bytes())})
+
+
+def upload_and_read(api, name):
+    document_id = upload(api, name=name).json()["id"]
+    assert api.post(f"/documents/{document_id}/read").status_code == 200
+    return document_id
+
+
+def saved_files():
+    return list(config.UPLOAD_DIR.glob("*"))
+
+
+# Upload
+
+
+def test_a_good_file_is_saved(api):
+    response = upload(api)
+    assert response.status_code == 201
+    assert response.json() == {"id": 1, "filename": "motor_old.pdf", "status": "uploaded", "fields": []}
+    assert [file.read_bytes() for file in saved_files()] == [(SAMPLES / "motor_old.pdf").read_bytes()]
+
+
+@pytest.mark.parametrize("content", [b"just text", b"MZ a program"])
+def test_a_wrong_file_type_is_refused_even_if_named_pdf(api, content):
+    assert upload(api, content, "policy.pdf").status_code == 415
+    assert saved_files() == []
+
+
+def test_a_file_that_is_too_large_is_refused(api, monkeypatch):
+    monkeypatch.setattr(storage, "MAX_BYTES", 100)
+    assert upload(api).status_code == 413
+    assert saved_files() == []
+
+
+def test_a_trick_file_name_cannot_leave_the_folder(api):
+    assert upload(api, b"%PDF-1.4", "../../evil.pdf").status_code == 201
+    (file,) = saved_files()
+    assert "evil" not in file.name
+
+
+# Read and confirm
+
+
+def test_reading_saves_the_fields(api):
+    document_id = upload_and_read(api, "motor_new.pdf")
+    document = api.get(f"/documents/{document_id}").json()
+    assert document["status"] == "read"
+    values = {field["name"]: field["value"] for field in document["fields"]}
+    assert values["premium"] == "9200"
+    assert values["expiry_date"] == "2027-01-12"
+
+
+def test_a_paper_is_paid_for_only_once(api, sarvam):
+    document_id = upload_and_read(api, "motor_new.pdf")
+    api.post(f"/documents/{document_id}/read")
+    assert sarvam.papers_read == 1
+
+
+def test_two_clicks_at_the_same_time_pay_only_once(api, sarvam, monkeypatch):
+    document_id = upload(api).json()["id"]
+    normal_extract = sarvam.extract
+
+    def slow_extract(**request):
+        time.sleep(0.3)  # long enough for the second click to arrive
+        return normal_extract(**request)
+
+    monkeypatch.setattr(sarvam, "extract", slow_extract)
+    with ThreadPoolExecutor(2) as pool:
+        clicks = list(pool.map(lambda _: api.post(f"/documents/{document_id}/read"), range(2)))
+    assert [click.json()["status"] for click in clicks] == ["read", "read"]
+    assert sarvam.papers_read == 1
+
+
+def test_when_reading_fails_nothing_is_saved_and_you_can_try_again(api, sarvam):
+    document_id = upload(api).json()["id"]
+    sarvam.status = "failed"
+    assert api.post(f"/documents/{document_id}/read").status_code == 502
+    assert api.get(f"/documents/{document_id}").json()["status"] == "uploaded"
+    sarvam.status = "completed"
+    assert api.post(f"/documents/{document_id}/read").json()["status"] == "read"
+
+
+def test_an_unsure_field_must_be_confirmed_before_comparing(api, sarvam):
+    old = upload_and_read(api, "motor_old.pdf")
+    sarvam.confidence = 0.79
+    new = upload_and_read(api, "motor_new.pdf")
+    pair = {"old_document_id": old, "new_document_id": new}
+
+    refused = api.post("/compare", json=pair)
+    assert refused.status_code == 409
+    assert "discount_percent" in refused.json()["detail"]
+
+    facts = ANSWERS["motor"]["new"]["fields"]
+    confirmed = api.patch(f"/documents/{new}/fields", json={**facts, "premium": "9,200"}).json()
+    assert all(field["please_confirm"] is None for field in confirmed["fields"])
+    assert api.post("/compare", json=pair).status_code == 200
+
+
+@pytest.mark.parametrize("wrong", [{"premium": "a lot"}, {"expiry_date": "31 Feb"}, {"unknown_field": "x"}])
+def test_an_impossible_correction_is_refused(api, wrong):
+    document_id = upload_and_read(api, "motor_new.pdf")
+    before = api.get(f"/documents/{document_id}").json()
+    assert api.patch(f"/documents/{document_id}/fields", json=wrong).status_code == 422
+    assert api.get(f"/documents/{document_id}").json() == before
+
+
+# Compare
+
+
+def test_compare_returns_the_changes_and_a_draft(api):
+    pair = {
+        "old_document_id": upload_and_read(api, "motor_old.pdf"),
+        "new_document_id": upload_and_read(api, "motor_new.pdf"),
+        "your_name": "R. Mehta",
+    }
+    result = api.post("/compare", json=pair).json()
+    assert result["changes"] == [
+        "Premium went up by ₹1,400 (17.9%): from ₹7,800 to ₹9,200",
+        "Discount is missing: it was 20%, now it is not applied",
+    ]
+    assert result["email"]["body"].endswith("Regards,\nR. Mehta")
+
+
+def test_nothing_changed_means_no_email_and_no_ai_call(api, sarvam):
+    pair = {
+        "old_document_id": upload_and_read(api, "home_old.pdf"),
+        "new_document_id": upload_and_read(api, "home_new.pdf"),
+    }
+    assert api.post("/compare", json=pair).json() == {"changes": [], "email": None}
+    assert sarvam.emails_written == 0
+
+
+def test_two_different_policies_are_refused(api):
+    pair = {
+        "old_document_id": upload_and_read(api, "home_old.pdf"),
+        "new_document_id": upload_and_read(api, "motor_new.pdf"),
+    }
+    assert api.post("/compare", json=pair).status_code == 422
+
+
+def test_an_unsafe_draft_is_never_returned(api, sarvam):
+    sarvam.email = {**MOTOR_EMAIL, "body": "Please pay me ₹5,000."}
+    pair = {
+        "old_document_id": upload_and_read(api, "motor_old.pdf"),
+        "new_document_id": upload_and_read(api, "motor_new.pdf"),
+    }
+    response = api.post("/compare", json=pair)
+    assert response.status_code == 502
+    assert "5,000" not in response.text
+
+
+# Missing or not ready
+
+
+def test_a_missing_document_gives_404(api):
+    assert api.get("/documents/99").status_code == 404
+    assert api.post("/documents/99/read").status_code == 404
+    assert api.patch("/documents/99/fields", json={}).status_code == 404
+    assert api.post("/compare", json={"old_document_id": 99, "new_document_id": 98}).status_code == 404
+
+
+def test_an_unread_document_must_be_read_first(api):
+    document_id = upload(api).json()["id"]
+    pair = {"old_document_id": document_id, "new_document_id": document_id}
+    assert api.post("/compare", json=pair).status_code == 409
+    assert api.patch(f"/documents/{document_id}/fields", json={"premium": "1"}).status_code == 409
