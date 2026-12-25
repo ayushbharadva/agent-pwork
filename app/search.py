@@ -5,7 +5,9 @@ By words:    finds MH-4471 exactly. Does not know that car and motor are the sam
 Both lists together find more than each one alone.
 """
 
-from sqlalchemy import Text, func, literal_column, select
+from math import log
+
+from sqlalchemy import case, func, literal_column, select
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import Session, contains_eager
 
@@ -26,13 +28,24 @@ def by_meaning(db: Session, owner: int, question_vector: list[float]) -> Ranked:
 
 
 def by_words(db: Session, owner: int, question: str) -> Ranked:
-    """The chunks that share the most words with the question, from this owner only."""
-    # PostgreSQL joins the words with "and". We want "or": one shared word is enough.
-    all_words = func.plainto_tsquery("english", clean_text(question))
-    any_word = func.replace(all_words.cast(Text), " & ", " | ").cast(TSQUERY)
-    score = func.ts_rank(Chunk.words, any_word)
-    query = select(Chunk, score.label("score")).where(Chunk.user_id == owner, Chunk.words.op("@@")(any_word))
-    return ranked(db, query)
+    """The chunks that have at least half of the question's words, from this owner only.
+
+    A rare word counts more. Almost every paper says "premium", so that word tells us little. "Guitar" is in two
+    papers, so it tells us a lot. Without this, "Who do I write to about my car?" found every paper with "Write to".
+    """
+    mine = select(func.count()).select_from(Chunk).where(Chunk.user_id == owner)
+    total = db.scalar(mine)
+    words = db.scalars(select(func.unnest(func.tsvector_to_array(func.to_tsvector("english", clean_text(question))))))
+    found, everything = [], 0.0
+    for word in words.all():
+        has_word = Chunk.words.op("@@")(func.quote_literal(word).cast(TSQUERY))
+        rare = log(1 + total / max(1, db.scalar(mine.where(has_word))))
+        found.append(case((has_word, rare), else_=0.0))
+        everything += rare
+    if not everything:  # no papers, or only words like "the"
+        return []
+    score = sum(found) / everything
+    return ranked(db, select(Chunk, score.label("score")).where(Chunk.user_id == owner, score >= 0.5))
 
 
 def ranked(db: Session, query) -> Ranked:

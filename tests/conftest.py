@@ -60,6 +60,7 @@ def sessions(test_engine, saver):
         connection.execute(text("TRUNCATE agent.checkpoints, agent.checkpoint_blobs, agent.checkpoint_writes"))
         connection.execute(text("DELETE FROM users WHERE id > 1"))
         connection.execute(text("INSERT INTO users (id, email) VALUES (2, 'someone@else')"))
+        connection.execute(text("SELECT setval(pg_get_serial_sequence('users', 'id'), 2)"))
     return sessionmaker(test_engine, expire_on_commit=False)
 
 

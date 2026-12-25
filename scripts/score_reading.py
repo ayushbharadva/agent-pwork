@@ -1,21 +1,15 @@
-"""Read every sample and compare the fields with samples/answers.json.
+"""Compare what Sarvam read with samples/answers.json.
 
-Costs about Rs. 6 (6 pages at Rs. 1 each).
+Uses the saved readings, so it is free. Delete samples/readings.json to read everything again (about Rs. 40).
 Run: uv run --env-file .env python -m scripts.score_reading
 """
 
-import json
-from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-
 from pydantic import ValidationError
 
-from app.checker import fields_to_confirm
+from app.checker import CONFIDENCE_LIMIT, fields_to_confirm
 from app.policy import Policy
-from app.reader import read_paper
-from app.sarvam import get_client
-
-SAMPLES = Path("samples")
+from scripts.sample_papers import load_answers, load_readings
+from scripts.scoring import Result, Row, show
 
 
 def is_correct(answer: dict, name: str, value) -> bool:
@@ -26,41 +20,41 @@ def is_correct(answer: dict, name: str, value) -> bool:
         return False
 
 
-def main() -> None:
-    client = get_client()
-    answers = json.loads((SAMPLES / "answers.json").read_text())
-    papers = [pair[version] for pair in answers.values() for version in ("old", "new")]
-    total = correct = flagged = missed = 0
+def count(limit: float) -> tuple[int, int]:
+    """With this limit: how many fields we ask you about, and how many mistakes we do not notice."""
+    asked = missed = 0
+    answers = load_answers()
+    for paper, fields in load_readings().items():
+        reasons = fields_to_confirm(fields, limit)
+        asked += len(reasons)
+        missed += sum(not is_correct(answers[paper], f.name, f.value) and f.name not in reasons for f in fields)
+    return asked, missed
 
-    # Most of the time is spent waiting for Sarvam, so read all papers at once.
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        jobs = [pool.submit(read_paper, client, SAMPLES / paper["file"]) for paper in papers]
 
-    for paper, job in zip(papers, jobs, strict=True):
-        answer = paper["fields"]
-        total += len(answer)
-        try:
-            fields = job.result()
-        except (RuntimeError, TimeoutError) as error:
-            print(f"{paper['file']:16} FAILED: {error}")
-            continue
-
+def score() -> Result:
+    result = Result("Reading")
+    total = correct = 0
+    answers = load_answers()
+    for paper, fields in load_readings().items():
         reasons = fields_to_confirm(fields)
-        good = [field.name for field in fields if is_correct(answer, field.name, field.value)]
-        correct += len(good)
-        flagged += len(reasons)
-        print(f"{paper['file']:16} {len(good)} of {len(answer)} correct")
         for field in fields:
-            if field.name not in good:
-                print(f"    WRONG   {field.name}: read {field.value!r}, answer {answer[field.name]!r}")
-                missed += field.name not in reasons
-            if field.name in reasons:
-                print(f"    CONFIRM {field.name}: {reasons[field.name]}")
-
-    print(f"\nScore: {correct} of {total} correct ({correct / total:.0%})")
-    print(f"You would be asked to confirm: {flagged}")
-    print(f"Wrong but not flagged (must be 0): {missed}")
+            total += 1
+            right = is_correct(answers[paper], field.name, field.value)
+            correct += right
+            text = f"{paper} {field.name}: {field.value!r}, {field.confidence:.0%} sure"
+            text += "" if right else f", but it is {answers[paper][field.name]!r}"
+            result.add(right, text + (f". We ask you: {reasons[field.name]}" if field.name in reasons else ""))
+    asked, missed = count(CONFIDENCE_LIMIT)
+    result.rows = [
+        Row("Fields read correctly", correct, total, 95),
+        Row("Mistakes that we do not notice", missed, total, 0),
+    ]
+    result.details.append(f"We ask you to confirm {asked} of {total} fields")
+    return result
 
 
 if __name__ == "__main__":
-    main()
+    show(score())
+    print("\nLimit   we ask you   mistakes we miss")
+    for percent in (50, 70, 80, 85, 90, 95, 98):
+        print("{:4}%   {:10}   {:16}".format(percent, *count(percent / 100)))

@@ -65,6 +65,7 @@ def test_without_a_name_there_is_still_no_blank():
         ({**GOOD, "body": "Dear Sir please explain the change."}, "greeting"),
         ({**GOOD, "body": "Please explain the change. Kind regards"}, "sign-off"),
         ({**GOOD, "body": "I made no claim. Please explain the change."}, "claim"),
+        ({**GOOD, "body": GOOD["body"].replace("from ₹7,800 to ₹9,200", "from ₹9,200 to ₹7,800")}, "wrong way around"),
         ({**GOOD, "body": "Dear Sir/Madam,"}, "must mention MH-4471"),  # happened in testing
         ({**GOOD, "body": "Policy MH-4471 went from ₹7,800 to ₹9,200. Why?"}, "must mention discount"),
         ({**GOOD, "body": "Policy MH-4471 is now ₹9,200, with no discount. Why?"}, "must mention ₹7,800"),
@@ -88,8 +89,15 @@ def test_a_discount_that_did_not_change_must_not_be_mentioned():
     assert "discount" not in chat.requests[0][-1]["content"].lower()
 
 
-def test_two_bad_drafts_stop_with_an_error():
-    _, run = draft(WRONG_NUMBER, WRONG_NUMBER)
+def test_amounts_can_be_named_in_any_order():
+    body = "For MH-4471, my premium rose to ₹9,200 from ₹7,800, a lot compared to ₹7,800. My discount is missing. Why?"
+    chat, run = draft({**GOOD, "body": body})
+    assert body in run().body
+    assert len(chat.requests) == 1
+
+
+def test_three_bad_drafts_stop_with_an_error():
+    _, run = draft(WRONG_NUMBER, WRONG_NUMBER, WRONG_NUMBER)
     with pytest.raises(DraftError, match="1500"):
         run()
 

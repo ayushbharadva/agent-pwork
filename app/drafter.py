@@ -10,6 +10,7 @@ from app.comparer import Changes, rupees
 from app.llm import ask_model, numbers_in
 from app.policy import Policy
 
+TRIES = 3
 # Code adds this sentence, not the AI, so it can never turn "no claim" into "a claim".
 CLAIM_LINES = {
     None: "",
@@ -45,7 +46,7 @@ def draft_email(
     request = f"Facts:\n{facts}\n\nAsk:\n" + "\n".join(questions(changes, made_claim))
 
     problems = []
-    for _ in range(2):  # one try, and one more with the problems explained
+    for _ in range(TRIES):  # after the first try, the problems are explained
         # Start fresh each time. When the AI sees its own bad draft, it tends to repeat it.
         note = f"\n\nYour last draft was refused: {'; '.join(problems)}." if problems else ""
         reply = ask_model(client, RULES, request + note, Email)
@@ -55,10 +56,10 @@ def draft_email(
             problems = ["the reply was not JSON with a subject and a body"]
         else:
             draft.body = remove_greeting(draft.body)
-            problems = find_problems(draft, facts) + find_missing(draft, changes)
+            problems = find_problems(draft, changes, facts) + find_missing(draft, changes)
             if not problems:
                 return complete(draft, changes, name, made_claim)
-    raise DraftError("No safe draft after 2 tries: " + "; ".join(problems))
+    raise DraftError(f"No safe draft after {TRIES} tries: " + "; ".join(problems))
 
 
 def questions(changes: Changes, made_claim: bool | None = None) -> list[str]:
@@ -79,7 +80,7 @@ def remove_greeting(body: str) -> str:
     return rest[:1].upper() + rest[1:]
 
 
-def find_problems(draft: Email, facts: str) -> list[str]:
+def find_problems(draft: Email, changes: Changes, facts: str) -> list[str]:
     text = f"{draft.subject}\n{draft.body}"
     problems = []
     if unknown := numbers_in(text) - numbers_in(facts):
@@ -90,10 +91,22 @@ def find_problems(draft: Email, facts: str) -> list[str]:
         problems.append("it starts with a greeting")
     if re.search(r"\b(regards|sincerely|yours truly)\b", draft.body, re.IGNORECASE):
         problems.append("it has a sign-off")
+    if swapped := swapped_amounts(text, changes):
+        problems.append(f"it says '{swapped}', but that is the wrong way around")
     for word in ("discount", "claim"):
         if word in text.lower() and word not in facts.lower():
             problems.append(f"it talks about a {word}, which is not in the facts")
     return problems
+
+
+def swapped_amounts(text: str, changes: Changes) -> str | None:
+    """Happened in testing: "the premium went up from ₹1,24,000 to ₹1,12,500". Both numbers are real facts."""
+    plain = text.replace(",", "")
+    if changes.premium_change:
+        for word, wrong in (("from", changes.new_premium), ("to", changes.old_premium)):
+            if match := re.search(rf"\b(?<!compared ){word} (₹|Rs\.? ?)?{re.escape(rupees(wrong).lstrip('₹').replace(',', ''))}(?![\d.]*\d)", plain):
+                return match[0]
+    return None
 
 
 def find_missing(draft: Email, changes: Changes) -> list[str]:

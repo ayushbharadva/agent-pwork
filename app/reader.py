@@ -1,6 +1,7 @@
 """Paper in, fields and text out. Uses Sarvam Document AI."""
 
 import json
+import re
 import time
 from dataclasses import dataclass
 from datetime import date
@@ -76,4 +77,11 @@ def wait_for(client: SarvamAI, job_id: str, name: str, timeout: float, wait: flo
 def to_field(name: str, result: dict, annotations: dict) -> ReadField:
     note = annotations.get(name) or {}
     sources = note.get("sources") or [{}]
-    return ReadField(name, result.get(name), note.get("confidence") or 0.0, sources[0].get("page_num"))
+    return ReadField(name, tidy(name, result.get(name)), note.get("confidence") or 0.0, sources[0].get("page_num"))
+
+
+def tidy(name: str, value):
+    """Letters say "Your policy HL-20815 ends on ...", and Sarvam often takes the first words too."""
+    if name == "policy_number" and isinstance(value, str):
+        return re.sub(r"^(your\s+)?policy(\s+(number|no\.?))?\s*:?\s+(?=\S)", "", value.strip(), flags=re.IGNORECASE)
+    return value

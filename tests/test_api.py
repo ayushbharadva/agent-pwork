@@ -273,6 +273,18 @@ def test_a_question_without_useful_words_is_fine(sessions):
         assert by_words(db, 1, "is it?") == []
 
 
+def test_a_word_that_is_in_every_paper_does_not_count_much(sessions):
+    """Happened in our score: for "write ... car", every paper with "Write to" was found."""
+    with sessions() as db:
+        for name, text in [("a", "Guitar policy. Write to us"), ("b", "Dog policy. Write to us"), ("c", "Write to us")]:
+            document = Document(user_id=1, filename=name, stored_name=name, unsafe_score=0)
+            document.chunks = [Chunk(user_id=1, page=1, text=text, embedding=[1.0] * 768)]
+            db.add(document)
+        db.flush()
+        assert by_words(db, 1, "Who do I write to about my car and my boat?") == []
+        assert [chunk.document.filename for chunk, _ in by_words(db, 1, "write about my guitar")] == ["a"]
+
+
 def test_search_never_shows_papers_of_another_user(api, monkeypatch):
     upload_and_read(api, "motor_old.pdf")
     monkeypatch.setitem(app.dependency_overrides, current_user, lambda: 2)

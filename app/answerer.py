@@ -19,6 +19,8 @@ Rules:
 - A policy schedule shows the current or last year. A renewal notice shows the next year.
 - If the pieces do not contain the answer, set found to false.
 - If the question names something the pieces do not have, set found to false. Do not answer about something else instead. Example: a question about a boat policy when there is only a car policy.
+- Other words for the same thing are fine. A motor policy is a car policy, and home insurance is for a house.
+- If the question is about one year, answer only for that year. "What did I pay" means the premium paid, not the renewal.
 - Answer in 1 or 2 short, simple sentences. Speak to the person ("your policy") and name the company.
 - If several papers fit the question, give the answer for each one.
 - Say each fact only once, even if two papers contain it.

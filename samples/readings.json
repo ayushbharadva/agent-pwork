@@ -1,0 +1,1192 @@
+{
+ "accident_new.jpg": {
+  "key": "25d743833e10ccc5",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Kavach Accident Cover",
+    "confidence": 0.9793,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "Your policy PA-61530",
+    "confidence": 0.98,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 1150,
+    "confidence": 0.9932,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9966,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-03-14",
+    "confidence": 0.9307,
+    "page": 1
+   }
+  ]
+ },
+ "accident_old.jpg": {
+  "key": "d7faf23d2f201c1d",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Kavach Accident Cover",
+    "confidence": 0.9793,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "PA-61530",
+    "confidence": 0.9894,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 990,
+    "confidence": 0.9942,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9966,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-03-14",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "camera_new.pdf": {
+  "key": "754a7a39cc147552",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Drishti Camera Insurance",
+    "confidence": 0.9544,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "CM-20-3345",
+    "confidence": 0.975,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 3480,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9603,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-04-27",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "camera_old.pdf": {
+  "key": "d34dac6117606332",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Drishti Camera Insurance",
+    "confidence": 0.9544,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "CM-20-3345",
+    "confidence": 0.975,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 3150,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9949,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-04-27",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "crop_new.pdf": {
+  "key": "b580e048353ba9c3",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Kisan Fasal Insurance",
+    "confidence": 0.9584,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "KF 2026 0338",
+    "confidence": 0.9717,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 3510.75,
+    "confidence": 0.9857,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 12,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-07-15",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "crop_old.pdf": {
+  "key": "0e769f82dd76ea0c",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Kisan Fasal Insurance",
+    "confidence": 0.9584,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "KF 2026 0338",
+    "confidence": 0.9717,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 3245.5,
+    "confidence": 0.987,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 12,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-07-15",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "cycle_new.jpg": {
+  "key": "75b5cb0fa03560a1",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Pahiya Cycle Insurance",
+    "confidence": 0.9682,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "CY-3108",
+    "confidence": 0.9903,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 720,
+    "confidence": 0.9942,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 0,
+    "confidence": 0.79,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-08-22",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "cycle_old.jpg": {
+  "key": "903f5312de64c2ec",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Pahiya Cycle Insurance",
+    "confidence": 0.9682,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "CY-3108",
+    "confidence": 0.9903,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 640,
+    "confidence": 0.9942,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9953,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-08-22",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "drone_new.pdf": {
+  "key": "f04be3cfaab7fe61",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Garuda Drone Insurance",
+    "confidence": 0.9571,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "DR-0457",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 4750,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 0,
+    "confidence": 0.79,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-06-08",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "drone_old.pdf": {
+  "key": "99bada1eed1de0c0",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Garuda Drone Insurance",
+    "confidence": 0.9571,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "DR-0457",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 4750,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 0,
+    "confidence": 0.79,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-06-08",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "guitar_new.pdf": {
+  "key": "4789f1ad69c7a784",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Taal Instrument Cover",
+    "confidence": 0.9584,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "Your policy MU-7281",
+    "confidence": 0.9612,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 1400,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": null,
+    "confidence": 1,
+    "page": null
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-12-03",
+    "confidence": 0.9602,
+    "page": 1
+   }
+  ]
+ },
+ "guitar_old.pdf": {
+  "key": "9accc9a26fd4aade",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Taal Instrument Cover",
+    "confidence": 0.9584,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "MU-7281",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 1250,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": null,
+    "confidence": 1,
+    "page": null
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-12-03",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "health_new.pdf": {
+  "key": "ca49576c55cfc18c",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Nilgiri Health Cover",
+    "confidence": 0.9598,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "Your policy HL-20815",
+    "confidence": 0.9598,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 15950,
+    "confidence": 0.9884,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9949,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-02-28",
+    "confidence": 0.9602,
+    "page": 1
+   }
+  ]
+ },
+ "health_old.pdf": {
+  "key": "6e471b6d5a1aa698",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Nilgiri Health Cover",
+    "confidence": 0.9598,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "HL-20815",
+    "confidence": 0.9784,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 14500,
+    "confidence": 0.9884,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9949,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-02-28",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "home_new.pdf": {
+  "key": "92567b60acecb034",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Gharonda Home Insurance",
+    "confidence": 0.9557,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "HM-3302",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 4200,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-03-31",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "home_old.pdf": {
+  "key": "431dfc9d4fe875ec",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Gharonda Home Insurance",
+    "confidence": 0.9557,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "HM-3302",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 4200,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-03-31",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "jewellery_new.pdf": {
+  "key": "4da14f39c83a7da7",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Swarna Jewellery Insurance",
+    "confidence": 0.9518,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "JW-99120",
+    "confidence": 0.9784,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 6210,
+    "confidence": 0.9897,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9949,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-09-01",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "jewellery_old.pdf": {
+  "key": "ba15df9e1bc050fc",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Swarna Jewellery Insurance",
+    "confidence": 0.9518,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "JW-99120",
+    "confidence": 0.9784,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 5400,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9949,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-09-01",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "laptop_new.pdf": {
+  "key": "d7b6f51c897cc0c8",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Yantra Gadget Cover",
+    "confidence": 0.9612,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "Your policy GD-114-778",
+    "confidence": 0.9571,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 1899,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 5,
+    "confidence": 0.9949,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-01-30",
+    "confidence": 0.9602,
+    "page": 1
+   }
+  ]
+ },
+ "laptop_old.pdf": {
+  "key": "463f97d259c6a330",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Yantra Gadget Cover",
+    "confidence": 0.9612,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "GD-114-778",
+    "confidence": 0.975,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 1899,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 7.5,
+    "confidence": 0.9915,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-01-30",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "motor_new.pdf": {
+  "key": "fed2a932cb280c73",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Suraksha Motor Insurance",
+    "confidence": 0.9544,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "MH-4471",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 9200,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 0,
+    "confidence": 0.79,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-01-12",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "motor_old.pdf": {
+  "key": "887441d781d58b2e",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Suraksha Motor Insurance",
+    "confidence": 0.9544,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "MH-4471",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 7800,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 20,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-01-12",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "office_new.pdf": {
+  "key": "5684ff9e00d778f6",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Karyalay Office Insurance",
+    "confidence": 0.9531,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "OF/2026/5521",
+    "confidence": 0.9717,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 21240,
+    "confidence": 0.9884,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9293,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-11-30",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "office_old.pdf": {
+  "key": "6c132721c40ff736",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Karyalay Office Insurance",
+    "confidence": 0.9531,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "OF/2026/5521",
+    "confidence": 0.9717,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 18880,
+    "confidence": 0.9884,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-11-30",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "pet_new.pdf": {
+  "key": "0a23e114b2c80f0b",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Dost Pet Insurance",
+    "confidence": 0.9626,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "Your policy PET-0093",
+    "confidence": 0.9598,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 2340,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-02-09",
+    "confidence": 0.9602,
+    "page": 1
+   }
+  ]
+ },
+ "pet_old.pdf": {
+  "key": "c06e8e90c9cabeaf",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Dost Pet Insurance",
+    "confidence": 0.9626,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "PET-0093",
+    "confidence": 0.9784,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 2600,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 0,
+    "confidence": 0.79,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-02-09",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "scooter_new.pdf": {
+  "key": "37d0e81ad08953ef",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Pavan Two Wheeler Insurance",
+    "confidence": 0.9505,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "TW/88/20417",
+    "confidence": 0.9733,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 1605,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 20,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-04-05",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "scooter_old.pdf": {
+  "key": "4323dc44a5794320",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Pavan Two Wheeler Insurance",
+    "confidence": 0.9505,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "TW/88/20417",
+    "confidence": 0.9733,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 1420,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 25,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-04-05",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "shop_new.pdf": {
+  "key": "188058c8d8592f6b",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Vyapar Shield Insurance",
+    "confidence": 0.9557,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "SH-7710-B",
+    "confidence": 0.9767,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 124000,
+    "confidence": 0.987,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 0,
+    "confidence": 0.79,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-06-30",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "shop_old.pdf": {
+  "key": "524548518f3a471b",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Vyapar Shield Insurance",
+    "confidence": 0.9557,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "SH-7710-B",
+    "confidence": 0.9767,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 112500,
+    "confidence": 0.987,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 15,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-06-30",
+    "confidence": 0.975,
+    "page": 1
+   }
+  ]
+ },
+ "solar_new.pdf": {
+  "key": "66b89fd53e8415de",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Surya Panel Insurance",
+    "confidence": 0.9584,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "Your policy SP-4004",
+    "confidence": 0.9612,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 2800,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 0,
+    "confidence": 0.79,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-10-11",
+    "confidence": 0.9602,
+    "page": 1
+   }
+  ]
+ },
+ "solar_old.pdf": {
+  "key": "def1fb9933530a59",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Surya Panel Insurance",
+    "confidence": 0.9584,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "SP-4004",
+    "confidence": 0.9802,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 2800,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 8,
+    "confidence": 0.9949,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-10-11",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ },
+ "travel_new.pdf": {
+  "key": "ec4fe2f167a86504",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Udaan Travel Cover",
+    "confidence": 0.9626,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "Your policy TR-560912",
+    "confidence": 0.9584,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 2950,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-05-19",
+    "confidence": 0.9602,
+    "page": 1
+   }
+  ]
+ },
+ "travel_old.pdf": {
+  "key": "1effb42f03d51488",
+  "result": [
+   {
+    "name": "insurer",
+    "value": "Udaan Travel Cover",
+    "confidence": 0.9626,
+    "page": 1
+   },
+   {
+    "name": "policy_number",
+    "value": "TR-560912",
+    "confidence": 0.9767,
+    "page": 1
+   },
+   {
+    "name": "premium",
+    "value": 3300,
+    "confidence": 0.9899,
+    "page": 1
+   },
+   {
+    "name": "discount_percent",
+    "value": 10,
+    "confidence": 0.9931,
+    "page": 1
+   },
+   {
+    "name": "expiry_date",
+    "value": "2027-05-19",
+    "confidence": 0.79,
+    "page": 1
+   }
+  ]
+ }
+}

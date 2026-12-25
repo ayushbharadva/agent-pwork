@@ -5,7 +5,9 @@ from pydantic import ValidationError
 from app.policy import Policy
 from app.reader import ReadField
 
-CONFIDENCE_LIMIT = 0.90  # a starting value; we tune it with real scores in Phase 8
+# On our 40 papers, 70% would also be safe and ask less: 4 questions, not 20. But a sample paper is easier to read
+# than a real one, and one wrong amount costs more than one question. So we stay careful.
+CONFIDENCE_LIMIT = 0.90
 
 
 def fields_to_confirm(fields: list[ReadField], limit: float = CONFIDENCE_LIMIT) -> dict[str, str]:

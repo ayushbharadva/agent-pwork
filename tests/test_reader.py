@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.reader import build_schema, read_paper
+from app.reader import build_schema, read_paper, tidy
 
 PAPER = Path(__file__).parent.parent / "samples" / "motor_new.pdf"
 RESULT = {
@@ -75,3 +75,18 @@ def test_a_failed_job_raises():
 def test_a_stuck_job_times_out():
     with pytest.raises(TimeoutError):
         read("running", timeout=0)
+
+
+@pytest.mark.parametrize(
+    ("read", "expected"),
+    [
+        ("Your policy HL-20815", "HL-20815"),
+        ("Policy number: MH-4471", "MH-4471"),
+        ("policy no. TW/88/20417", "TW/88/20417"),
+        ("KF 2026 0338", "KF 2026 0338"),
+        ("POLICY-77", "POLICY-77"),
+        (None, None),
+    ],
+)
+def test_words_before_the_policy_number_are_removed(read, expected):
+    assert tidy("policy_number", read) == expected
