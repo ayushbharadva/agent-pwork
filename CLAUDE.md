@@ -34,10 +34,13 @@ How to write these notes:
 - `uv run --env-file .env uvicorn app.main:app --reload`: the API, at http://127.0.0.1:8000/docs
 - `uv run --env-file .env check samples/motor_old.pdf samples/motor_new.pdf`: the full flow, about ₹2
 - `uv run --env-file .env python -m scripts.score_reading`: reading score, about ₹6
+- `uv run --env-file .env python -m scripts.score_search` and `scripts.score_answers`: search and answer scores, under ₹1
 
 ## Gotchas
+- A fixed JSON shape (`response_format`) turns off the thinking of Sarvam 105B. For answers use `ask_model_to_think` in `app/llm.py`.
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
 - The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.
 - There is no login yet, so the API must stay on 127.0.0.1.
-- Sarvam 105B allows 60 requests a minute.
+- Sarvam 105B allows 60 requests a minute. One run of `score_answers` uses about 12 to 15.
+- Every query on papers or chunks must filter by owner (`user_id`).

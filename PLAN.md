@@ -417,7 +417,7 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [x] **Phase 1: Read a paper** (1.1, 1.2, 1.3, 1.4): 29 of 30 fields correct, and the wrong one is flagged
 - [x] **Phase 2: Compare and draft** (2.1, 2.2, 2.3): Milestone 1 reached
 - [x] **Phase 3: API and database** (3.1, 3.2, 3.3, 3.4)
-- [ ] **Phase 4: Search old papers** (4.1, 4.2, 4.3, 4.4)
+- [x] **Phase 4: Search old papers** (4.1, 4.2, 4.3, 4.4): right paper first for 11 of 12 questions, right answers for 12 of 12
 - [ ] **Phase 5: Agent with approval** (5.1, 5.2, 5.3, 5.4)
 - [ ] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4)
 - [ ] **Phase 7: Send and follow up** (7.1, 7.2, 7.3, 7.4)
