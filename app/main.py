@@ -25,7 +25,7 @@ from app.models import Chunk, Document, DocumentField
 from app.policy import Policy
 from app.reader import ReadField, read_paper, read_text
 from app.sarvam import get_client
-from app.search import by_meaning
+from app.search import search
 
 app = FastAPI(title="agent-pwork")
 Database = Annotated[Session, Depends(get_db)]
@@ -205,7 +205,7 @@ def find_chunks(db: Session, owner: int, question: str, embed: Embed) -> list[Ch
         (vector,) = embed([as_question(question)])
     except SARVAM_ERRORS as error:
         raise sarvam_failed("search your papers", error) from error
-    return by_meaning(db, owner, vector)
+    return search(db, owner, question, vector)
 
 
 def to_source(chunk: Chunk) -> Source:

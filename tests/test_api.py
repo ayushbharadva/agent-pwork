@@ -15,8 +15,9 @@ from app import config, storage
 from app.db import get_db
 from app.embedder import get_embedder
 from app.main import app, current_user
-from app.models import Chunk
+from app.models import Chunk, Document
 from app.sarvam import get_client
+from app.search import by_words
 
 SAMPLES = Path(__file__).parent.parent / "samples"
 ANSWERS = json.loads((SAMPLES / "answers.json").read_text())
@@ -288,6 +289,23 @@ def test_search_finds_the_right_paper(api):
         upload_and_read(api, name)
     assert search(api, "Nilgiri Health Cover")[0] == "health_old.pdf"
     assert search(api, "Gharonda Home Insurance")[0] == "home_old.pdf"
+
+
+@pytest.mark.parametrize("question", ["MH-4471", "mh 4471", "what about 4471?", "9,200"])
+def test_search_finds_exact_codes_and_amounts(sessions, question):
+    with sessions() as db:
+        for name, text in [("a", "Policy MH-4471 costs 9,200"), ("b", "Policy HL-20815 costs 9,300"), ("c", "Policy")]:
+            document = Document(user_id=1, filename=name, stored_name=name)
+            document.chunks = [Chunk(user_id=1, page=1, text=text, embedding=[1.0] * 768)]
+            db.add(document)
+        db.flush()
+        assert [chunk.document.filename for chunk, _ in by_words(db, 1, question)] == ["a"]
+        assert by_words(db, 2, question) == []
+
+
+def test_a_question_without_useful_words_is_fine(sessions):
+    with sessions() as db:
+        assert by_words(db, 1, "is it?") == []
 
 
 def test_search_never_shows_papers_of_another_user(api, monkeypatch):

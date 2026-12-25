@@ -16,7 +16,7 @@ from app.embedder import as_paper, as_question, embed
 from app.models import Chunk, Document, User
 from app.reader import read_text
 from app.sarvam import get_client
-from app.search import by_meaning
+from app.search import by_meaning, by_words, search
 
 SAMPLES = Path("samples")
 PAGES = SAMPLES / "pages.json"
@@ -67,12 +67,16 @@ def main() -> None:
             )
         db.flush()
 
-        ways = {"meaning": lambda question, vector: by_meaning(db, owner.id, vector)}
+        ways = {
+            "meaning": lambda question, vector: [chunk for chunk, _ in by_meaning(db, owner.id, vector)],
+            "words": lambda question, vector: [chunk for chunk, _ in by_words(db, owner.id, question)],
+            "both": lambda question, vector: search(db, owner.id, question, vector),
+        }
         right = dict.fromkeys(ways, 0)
         for (question, wanted), vector in zip(QUESTIONS, question_vectors, strict=True):
             print(question)
-            for way, search in ways.items():
-                found = [chunk.document.filename for chunk in search(question, vector)]
+            for way, find in ways.items():
+                found = [chunk.document.filename for chunk in find(question, vector)]
                 good = bool(found) and found[0] in wanted
                 right[way] += good
                 print(f"    {'ok   ' if good else 'WRONG'} {way:8} {', '.join(found[:3]) or 'nothing'}")

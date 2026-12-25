@@ -3,11 +3,21 @@
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import CheckConstraint, ForeignKey, MetaData, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Computed, ForeignKey, Index, MetaData, UniqueConstraint, func, literal_column
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime
 
 from app.embedder import SIZE
+
+
+def clean_text(text):
+    """Prepare text for word search, inside PostgreSQL. Papers and questions get the same treatment.
+
+    9,200 becomes 9200, and MH-4471 becomes "MH 4471", so "4471" and "mh 4471" find it too.
+    """
+    without_commas = func.regexp_replace(text, r"(\d),(?=\d)", r"\1", "g")
+    return func.regexp_replace(without_commas, "[-/]", " ", "g")
 
 
 class Base(DeclarativeBase):
@@ -73,6 +83,7 @@ class Chunk(Base):
     """A small piece of a paper's text, with its numbers for search."""
 
     __tablename__ = "chunks"
+    __table_args__ = (Index("ix_chunks_words", "words", postgresql_using="gin"),)  # makes word search fast
 
     id: Mapped[int] = mapped_column(primary_key=True)
     document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
@@ -80,5 +91,10 @@ class Chunk(Base):
     page: Mapped[int]
     text: Mapped[str]
     embedding: Mapped[list[float]] = mapped_column(Vector(SIZE))
+    # PostgreSQL fills this by itself: the important words of the text.
+    words: Mapped[str] = mapped_column(
+        TSVECTOR,
+        Computed(func.to_tsvector(literal_column("'english'::regconfig"), clean_text(literal_column("text"))), persisted=True)
+    )
 
     document: Mapped[Document] = relationship(back_populates="chunks")
