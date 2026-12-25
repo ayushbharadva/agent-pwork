@@ -79,5 +79,383 @@
       "premium_change_percent": 0.0,
       "discount_removed": false
     }
+  },
+  "scooter": {
+    "old": {
+      "file": "scooter_old.pdf",
+      "fields": {
+        "insurer": "Pavan Two Wheeler Insurance",
+        "policy_number": "TW/88/20417",
+        "premium": 1420,
+        "discount_percent": 25,
+        "expiry_date": "2027-04-05"
+      }
+    },
+    "new": {
+      "file": "scooter_new.pdf",
+      "fields": {
+        "insurer": "Pavan Two Wheeler Insurance",
+        "policy_number": "TW/88/20417",
+        "premium": 1605,
+        "discount_percent": 20,
+        "expiry_date": "2027-04-05"
+      }
+    },
+    "changes": {
+      "premium_change": 185,
+      "premium_change_percent": 13.0,
+      "discount_removed": false
+    }
+  },
+  "travel": {
+    "old": {
+      "file": "travel_old.pdf",
+      "fields": {
+        "insurer": "Udaan Travel Cover",
+        "policy_number": "TR-560912",
+        "premium": 3300,
+        "discount_percent": 10,
+        "expiry_date": "2027-05-19"
+      }
+    },
+    "new": {
+      "file": "travel_new.pdf",
+      "fields": {
+        "insurer": "Udaan Travel Cover",
+        "policy_number": "TR-560912",
+        "premium": 2950,
+        "discount_percent": 10,
+        "expiry_date": "2027-05-19"
+      }
+    },
+    "changes": {
+      "premium_change": -350,
+      "premium_change_percent": -10.6,
+      "discount_removed": false
+    }
+  },
+  "shop": {
+    "old": {
+      "file": "shop_old.pdf",
+      "fields": {
+        "insurer": "Vyapar Shield Insurance",
+        "policy_number": "SH-7710-B",
+        "premium": 112500,
+        "discount_percent": 15,
+        "expiry_date": "2027-06-30"
+      }
+    },
+    "new": {
+      "file": "shop_new.pdf",
+      "fields": {
+        "insurer": "Vyapar Shield Insurance",
+        "policy_number": "SH-7710-B",
+        "premium": 124000,
+        "discount_percent": 0,
+        "expiry_date": "2027-06-30"
+      }
+    },
+    "changes": {
+      "premium_change": 11500,
+      "premium_change_percent": 10.2,
+      "discount_removed": true
+    }
+  },
+  "pet": {
+    "old": {
+      "file": "pet_old.pdf",
+      "fields": {
+        "insurer": "Dost Pet Insurance",
+        "policy_number": "PET-0093",
+        "premium": 2600,
+        "discount_percent": 0,
+        "expiry_date": "2027-02-09"
+      }
+    },
+    "new": {
+      "file": "pet_new.pdf",
+      "fields": {
+        "insurer": "Dost Pet Insurance",
+        "policy_number": "PET-0093",
+        "premium": 2340,
+        "discount_percent": 10,
+        "expiry_date": "2027-02-09"
+      }
+    },
+    "changes": {
+      "premium_change": -260,
+      "premium_change_percent": -10.0,
+      "discount_removed": false
+    }
+  },
+  "crop": {
+    "old": {
+      "file": "crop_old.pdf",
+      "fields": {
+        "insurer": "Kisan Fasal Insurance",
+        "policy_number": "KF 2026 0338",
+        "premium": 3245.5,
+        "discount_percent": 12,
+        "expiry_date": "2027-07-15"
+      }
+    },
+    "new": {
+      "file": "crop_new.pdf",
+      "fields": {
+        "insurer": "Kisan Fasal Insurance",
+        "policy_number": "KF 2026 0338",
+        "premium": 3510.75,
+        "discount_percent": 12,
+        "expiry_date": "2027-07-15"
+      }
+    },
+    "changes": {
+      "premium_change": 265.25,
+      "premium_change_percent": 8.2,
+      "discount_removed": false
+    }
+  },
+  "laptop": {
+    "old": {
+      "file": "laptop_old.pdf",
+      "fields": {
+        "insurer": "Yantra Gadget Cover",
+        "policy_number": "GD-114-778",
+        "premium": 1899,
+        "discount_percent": 7.5,
+        "expiry_date": "2027-01-30"
+      }
+    },
+    "new": {
+      "file": "laptop_new.pdf",
+      "fields": {
+        "insurer": "Yantra Gadget Cover",
+        "policy_number": "GD-114-778",
+        "premium": 1899,
+        "discount_percent": 5,
+        "expiry_date": "2027-01-30"
+      }
+    },
+    "changes": {
+      "premium_change": 0,
+      "premium_change_percent": 0.0,
+      "discount_removed": false
+    }
+  },
+  "cycle": {
+    "old": {
+      "file": "cycle_old.jpg",
+      "fields": {
+        "insurer": "Pahiya Cycle Insurance",
+        "policy_number": "CY-3108",
+        "premium": 640,
+        "discount_percent": 10,
+        "expiry_date": "2027-08-22"
+      }
+    },
+    "new": {
+      "file": "cycle_new.jpg",
+      "fields": {
+        "insurer": "Pahiya Cycle Insurance",
+        "policy_number": "CY-3108",
+        "premium": 720,
+        "discount_percent": 0,
+        "expiry_date": "2027-08-22"
+      }
+    },
+    "changes": {
+      "premium_change": 80,
+      "premium_change_percent": 12.5,
+      "discount_removed": true
+    }
+  },
+  "jewellery": {
+    "old": {
+      "file": "jewellery_old.pdf",
+      "fields": {
+        "insurer": "Swarna Jewellery Insurance",
+        "policy_number": "JW-99120",
+        "premium": 5400,
+        "discount_percent": 5,
+        "expiry_date": "2027-09-01"
+      }
+    },
+    "new": {
+      "file": "jewellery_new.pdf",
+      "fields": {
+        "insurer": "Swarna Jewellery Insurance",
+        "policy_number": "JW-99120",
+        "premium": 6210,
+        "discount_percent": 5,
+        "expiry_date": "2027-09-01"
+      }
+    },
+    "changes": {
+      "premium_change": 810,
+      "premium_change_percent": 15.0,
+      "discount_removed": false
+    }
+  },
+  "solar": {
+    "old": {
+      "file": "solar_old.pdf",
+      "fields": {
+        "insurer": "Surya Panel Insurance",
+        "policy_number": "SP-4004",
+        "premium": 2800,
+        "discount_percent": 8,
+        "expiry_date": "2027-10-11"
+      }
+    },
+    "new": {
+      "file": "solar_new.pdf",
+      "fields": {
+        "insurer": "Surya Panel Insurance",
+        "policy_number": "SP-4004",
+        "premium": 2800,
+        "discount_percent": 0,
+        "expiry_date": "2027-10-11"
+      }
+    },
+    "changes": {
+      "premium_change": 0,
+      "premium_change_percent": 0.0,
+      "discount_removed": true
+    }
+  },
+  "accident": {
+    "old": {
+      "file": "accident_old.jpg",
+      "fields": {
+        "insurer": "Kavach Accident Cover",
+        "policy_number": "PA-61530",
+        "premium": 990,
+        "discount_percent": 5,
+        "expiry_date": "2027-03-14"
+      }
+    },
+    "new": {
+      "file": "accident_new.jpg",
+      "fields": {
+        "insurer": "Kavach Accident Cover",
+        "policy_number": "PA-61530",
+        "premium": 1150,
+        "discount_percent": 5,
+        "expiry_date": "2027-03-14"
+      }
+    },
+    "changes": {
+      "premium_change": 160,
+      "premium_change_percent": 16.2,
+      "discount_removed": false
+    }
+  },
+  "office": {
+    "old": {
+      "file": "office_old.pdf",
+      "fields": {
+        "insurer": "Karyalay Office Insurance",
+        "policy_number": "OF/2026/5521",
+        "premium": 18880,
+        "discount_percent": 10,
+        "expiry_date": "2027-11-30"
+      }
+    },
+    "new": {
+      "file": "office_new.pdf",
+      "fields": {
+        "insurer": "Karyalay Office Insurance",
+        "policy_number": "OF/2026/5521",
+        "premium": 21240,
+        "discount_percent": 10,
+        "expiry_date": "2027-11-30"
+      }
+    },
+    "changes": {
+      "premium_change": 2360,
+      "premium_change_percent": 12.5,
+      "discount_removed": false
+    }
+  },
+  "guitar": {
+    "old": {
+      "file": "guitar_old.pdf",
+      "fields": {
+        "insurer": "Taal Instrument Cover",
+        "policy_number": "MU-7281",
+        "premium": 1250,
+        "discount_percent": 0,
+        "expiry_date": "2027-12-03"
+      }
+    },
+    "new": {
+      "file": "guitar_new.pdf",
+      "fields": {
+        "insurer": "Taal Instrument Cover",
+        "policy_number": "MU-7281",
+        "premium": 1400,
+        "discount_percent": 0,
+        "expiry_date": "2027-12-03"
+      }
+    },
+    "changes": {
+      "premium_change": 150,
+      "premium_change_percent": 12.0,
+      "discount_removed": false
+    }
+  },
+  "camera": {
+    "old": {
+      "file": "camera_old.pdf",
+      "fields": {
+        "insurer": "Drishti Camera Insurance",
+        "policy_number": "CM-20-3345",
+        "premium": 3150,
+        "discount_percent": 5,
+        "expiry_date": "2027-04-27"
+      }
+    },
+    "new": {
+      "file": "camera_new.pdf",
+      "fields": {
+        "insurer": "Drishti Camera Insurance",
+        "policy_number": "CM-20-3345",
+        "premium": 3480,
+        "discount_percent": 10,
+        "expiry_date": "2027-04-27"
+      }
+    },
+    "changes": {
+      "premium_change": 330,
+      "premium_change_percent": 10.5,
+      "discount_removed": false
+    }
+  },
+  "drone": {
+    "old": {
+      "file": "drone_old.pdf",
+      "fields": {
+        "insurer": "Garuda Drone Insurance",
+        "policy_number": "DR-0457",
+        "premium": 4750,
+        "discount_percent": 0,
+        "expiry_date": "2027-06-08"
+      }
+    },
+    "new": {
+      "file": "drone_new.pdf",
+      "fields": {
+        "insurer": "Garuda Drone Insurance",
+        "policy_number": "DR-0457",
+        "premium": 4750,
+        "discount_percent": 0,
+        "expiry_date": "2027-06-08"
+      }
+    },
+    "changes": {
+      "premium_change": 0,
+      "premium_change_percent": 0.0,
+      "discount_removed": false
+    }
   }
 }
