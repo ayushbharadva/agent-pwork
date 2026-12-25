@@ -8,6 +8,12 @@ from sarvamai import SarvamAI
 from app.comparer import Changes, rupees
 from app.llm import ask_model, numbers_in
 
+# Code adds this sentence, not the AI, so it can never turn "no claim" into "a claim".
+CLAIM_LINES = {
+    None: "",
+    False: "I did not make a claim last year.",
+    True: "I made a claim last year. Please tell me how much of the change comes from it.",
+}
 RULES = """You write short, polite emails for a customer to their insurance company.
 Rules:
 - Use only the facts you are given. Do not add any other fact, number, date or reason.
@@ -30,9 +36,11 @@ class DraftError(RuntimeError):
     """The AI could not write a draft that passes our checks."""
 
 
-def draft_email(client: SarvamAI, changes: Changes, name: str | None = None) -> Email:
+def draft_email(
+    client: SarvamAI, changes: Changes, name: str | None = None, made_claim: bool | None = None
+) -> Email:
     facts = "\n".join([f"Policy number: {changes.policy_number}", *changes.lines()])
-    request = f"Facts:\n{facts}\n\nAsk:\n" + "\n".join(questions(changes))
+    request = f"Facts:\n{facts}\n\nAsk:\n" + "\n".join(questions(changes, made_claim))
 
     problems = []
     for _ in range(2):  # one try, and one more with the problems explained
@@ -47,17 +55,19 @@ def draft_email(client: SarvamAI, changes: Changes, name: str | None = None) -> 
             draft.body = remove_greeting(draft.body)
             problems = find_problems(draft, facts) + find_missing(draft, changes)
             if not problems:
-                return add_greeting(draft, changes, name)
+                return complete(draft, changes, name, made_claim)
     raise DraftError("No safe draft after 2 tries: " + "; ".join(problems))
 
 
-def questions(changes: Changes) -> list[str]:
+def questions(changes: Changes, made_claim: bool | None = None) -> list[str]:
     """Code decides what to ask. The AI only puts it into words."""
     asks = []
     if changes.premium_change > 0:
         asks.append("Why did the premium go up?")
     if changes.new_discount < changes.old_discount:
-        asks.append("Why did the discount change? If it is a mistake, please correct the premium.")
+        asks.append("Why did the discount change?")
+        if not made_claim:  # after a claim, losing the discount is probably not a mistake
+            asks[-1] += " If it is a mistake, please correct the premium."
     return asks
 
 
@@ -95,9 +105,8 @@ def find_missing(draft: Email, changes: Changes) -> list[str]:
     return [f"the body must mention {item}" for item in needed if item.lower().replace(",", "").lstrip("₹") not in body]
 
 
-def add_greeting(draft: Email, changes: Changes, name: str | None) -> Email:
-    sign_off = name or f"Policy holder, {changes.policy_number}"
-    return Email(
-        subject=draft.subject,
-        body=f"Dear {changes.insurer} team,\n\n{draft.body}\n\nRegards,\n{sign_off}",
-    )
+def complete(draft: Email, changes: Changes, name: str | None, made_claim: bool | None) -> Email:
+    """Add the parts that need no AI: the greeting, the claim and your name."""
+    sign_off = f"Regards,\n{name or f'Policy holder, {changes.policy_number}'}"
+    parts = [f"Dear {changes.insurer} team,", draft.body, CLAIM_LINES[made_claim], sign_off]
+    return Email(subject=draft.subject, body="\n\n".join(part for part in parts if part))

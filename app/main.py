@@ -74,6 +74,17 @@ class TaskIn(BaseModel):
     your_name: str | None = None
 
 
+class AnswerIn(BaseModel):
+    question_id: str
+    answer: str = Field(max_length=500)
+
+
+class QuestionOut(BaseModel):
+    id: str
+    text: str
+    options: list[str]  # empty means: type the answer
+
+
 class TaskOut(BaseModel):
     id: int
     status: str
@@ -81,6 +92,7 @@ class TaskOut(BaseModel):
     new_document_id: int
     old_document_id: int | None
     changes: list[str]
+    question: QuestionOut | None  # answer it with POST /tasks/{id}/answer
     draft: Email | None
 
 
@@ -89,7 +101,13 @@ def not_found(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, 404)
 
 
+@app.exception_handler(agent.WrongAnswer)
+def wrong_answer(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, 422)
+
+
 @app.exception_handler(papers.NotReady)
+@app.exception_handler(agent.NotWaiting)
 def not_ready(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, 409)
 
@@ -241,7 +259,7 @@ def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph, tools:
         task = Task(user_id=owner, document_id=request.document_id, your_name=request.your_name)
         db.add(task)
     db.commit()
-    return run(db, owner, task.id, graph, tools)
+    return run(db, owner, task.id, graph, go_on(graph, tools))
 
 
 @app.get("/tasks/{task_id}")
@@ -253,14 +271,29 @@ def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
 @app.post("/tasks/{task_id}/continue")
 def continue_task(task_id: int, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
     """Go on after an error or a restart. Finished steps do not run again."""
-    return run(db, owner, task_id, graph, tools)
+    return run(db, owner, task_id, graph, go_on(graph, tools))
 
 
-def run(db: Session, owner: int, task_id: int, graph: CompiledStateGraph, tools: agent.Tools) -> TaskOut:
-    task = find_task(db, owner, task_id, lock=True)  # a second click waits here
-    first = {"owner": owner, "new_id": task.document_id, "your_name": task.your_name}
-    try:
+@app.post("/tasks/{task_id}/answer")
+def answer_task(task_id: int, reply: AnswerIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+    """Answer the agent's question. It goes on from where it paused."""
+    return run(
+        db, owner, task_id, graph, lambda _: agent.answer(graph, task_id, reply.question_id, reply.answer, tools)
+    )
+
+
+def go_on(graph: CompiledStateGraph, tools: agent.Tools) -> Callable[[Task], None]:
+    def step(task: Task) -> None:
+        first = {"owner": task.user_id, "new_id": task.document_id, "your_name": task.your_name}
         agent.go_on(graph, task.id, first, tools)
+
+    return step
+
+
+def run(db: Session, owner: int, task_id: int, graph: CompiledStateGraph, step: Callable[[Task], None]) -> TaskOut:
+    task = find_task(db, owner, task_id, lock=True)  # a second click waits here
+    try:
+        step(task)
     except SARVAM_ERRORS as error:
         raise sarvam_failed(f"finish task {task.id}. Your progress is saved", error) from error
     return show_task(task, graph)
@@ -283,6 +316,7 @@ def show_task(task: Task, graph: CompiledStateGraph) -> TaskOut:
         new_document_id=task.document_id,
         old_document_id=state.get("old_id"),
         changes=state.get("changes", []),
+        question=agent.waiting_for(graph, task.id),
         draft=state.get("draft"),
     )
 

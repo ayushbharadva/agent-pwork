@@ -84,17 +84,20 @@ def confirm(db: Session, owner: int, document_id: int, new_values: dict[str, str
     document = find(db, owner, document_id, lock=True)
     if document.status != "read":
         raise NotReady(f"Read document {document_id} first")
-    values = {field.name: field.value for field in document.fields} | new_values
-    wrong = invalid_fields([ReadField(name, value, 1, None) for name, value in values.items()])
-    if bad := sorted(wrong & new_values.keys()):
-        raise ValueError(f"Not a valid value: {', '.join(bad)}")
-
+    refuse_wrong_values(document, new_values)
     for field in document.fields:
         if field.name in new_values:
             field.value = new_values[field.name].strip()
             field.confirmed = True
     db.commit()
     return document
+
+
+def refuse_wrong_values(document: Document, new_values: dict[str, str]) -> None:
+    values = {field.name: field.value for field in document.fields} | new_values
+    wrong = invalid_fields([ReadField(name, value, 1, None) for name, value in values.items()])
+    if bad := sorted(wrong & new_values.keys()):
+        raise ValueError(f"Not a valid value: {', '.join(bad)}")
 
 
 def reasons_to_confirm(document: Document) -> dict[str, str]:
