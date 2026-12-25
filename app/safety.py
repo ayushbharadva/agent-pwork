@@ -5,8 +5,13 @@ probability that a text does this, from 0 to 1. Code compares it with a limit.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 
 from sarvamai import SarvamAI
+
+from app import monitor
+
+MODEL = "sarvam-prism"
 
 UNSAFE_LIMIT = 0.3  # in our score, normal letters got at most 0.10 and trick letters at least 0.79
 QUESTION = {
@@ -28,8 +33,13 @@ def unsafe_score(client: SarvamAI, texts: list[str]) -> float:
     """
 
     def score(text: str) -> float:
-        answer = client.decisions.create(model="sarvam-prism", state=text, questions={"unsafe": QUESTION})
-        return answer.answers["unsafe"].noul
+        with monitor.call("look for tricks", "generation", model=MODEL, input=text) as record:
+            answer = client.decisions.create(model=MODEL, state=text, questions={"unsafe": QUESTION})
+            number = answer.answers["unsafe"].noul
+            record.update(output=number, **monitor.cost(MODEL, getattr(answer, "usage", None)))
+        return number
 
     with ThreadPoolExecutor(max_workers=5) as pool:
-        return max(pool.map(score, texts), default=0.0)
+        # copy_context: a new thread does not know in which run it is.
+        jobs = [pool.submit(copy_context().run, score, text) for text in texts]
+        return max((job.result() for job in jobs), default=0.0)

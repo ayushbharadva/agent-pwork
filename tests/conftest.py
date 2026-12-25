@@ -64,6 +64,12 @@ def sessions(test_engine, saver):
     return sessionmaker(test_engine, expire_on_commit=False)
 
 
+@pytest.fixture(autouse=True)
+def no_monitoring(monkeypatch):
+    """Tests must not fill your Langfuse."""
+    monkeypatch.setattr(config, "LANGFUSE_URL", "")
+
+
 @pytest.fixture
 def sarvam():
     return FakeSarvam()

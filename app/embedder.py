@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 import httpx
 
+from app import monitor
 from app.sarvam import get_api_key
 
 URL = "https://api.sarvam.ai/v2/embeddings"
@@ -26,14 +27,18 @@ def as_question(question: str) -> str:
 def embed(texts: list[str]) -> list[list[float]]:
     vectors = []
     for start in range(0, len(texts), BATCH):
-        response = httpx.post(
-            URL,
-            headers={"api-subscription-key": get_api_key()},
-            json={"model": MODEL, "input": texts[start : start + BATCH]},
-            timeout=60,
-        )
-        response.raise_for_status()
-        rows = sorted(response.json()["data"], key=lambda row: row["index"])
+        batch = texts[start : start + BATCH]
+        with monitor.call("turn text into numbers", "embedding", model=MODEL, input=batch) as record:
+            response = httpx.post(
+                URL,
+                headers={"api-subscription-key": get_api_key()},
+                json={"model": MODEL, "input": batch},
+                timeout=60,
+            )
+            response.raise_for_status()
+            reply = response.json()
+            record.update(output=f"{len(batch)} lists of {SIZE} numbers", **monitor.cost(MODEL, reply.get("usage")))
+        rows = sorted(reply["data"], key=lambda row: row["index"])
         vectors += [row["embedding"] for row in rows]
     return vectors
 

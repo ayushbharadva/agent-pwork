@@ -33,7 +33,7 @@ from sqlalchemy import make_url, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app import config, papers
+from app import config, monitor, papers
 from app.comparer import compare
 from app.drafter import Email, draft_email, write_reminder
 from app.embedder import Embed
@@ -260,9 +260,10 @@ def unless_ended(next_step: str) -> Callable[[State], str]:
 
 def build(saver: BaseCheckpointSaver) -> CompiledStateGraph:
     graph = StateGraph(State, context_schema=Tools)
-    steps = (read, check_safety, search, plan, ask_you, prepare, approval, save_decision)
-    for step in (*steps, send, set_reminder, wait_for_reply, check_reply):
-        graph.add_node(step)
+    for step in (read, check_safety, search, plan, prepare, save_decision, send, set_reminder, check_reply):
+        graph.add_node(step.__name__, monitor.step(step))
+    for pause in (ask_you, approval, wait_for_reply):  # nothing happens here, so there is nothing to record
+        graph.add_node(pause)
     graph.add_edge(START, "read")
     graph.add_edge("read", "check_safety")
     graph.add_conditional_edges("check_safety", unless_ended("search"), ["search", END])
@@ -294,7 +295,10 @@ def go_on(graph: CompiledStateGraph, task_id: int, first: State, tools: Tools) -
     if now not in ("new", "unfinished"):
         return
     # None means "continue from the saved progress". "sync" saves each step before the next one starts.
-    graph.invoke(first if now == "new" else None, thread(task_id), context=tools, durability="sync")
+    given = {"task": task_id, "from step": next_step(graph, task_id) or "read"}
+    with monitor.run("handle a letter", f"letter-{task_id}", given) as record:
+        graph.invoke(first if now == "new" else None, thread(task_id), context=tools, durability="sync")
+        record.update(output=summary(graph, task_id))
 
 
 # The next four save what happened. They are fast. The slow work after it is a job for the worker: go_on().
@@ -375,6 +379,13 @@ def status(graph: CompiledStateGraph, task_id: int) -> str:
         pauses = {APPROVAL: "waiting_for_approval", REPLY: "waiting_for_reply"}
         return pauses.get(snapshot.interrupts[0].value["id"], "waiting_for_answer")
     return snapshot.values.get("outcome") or "unfinished"
+
+
+def summary(graph: CompiledStateGraph, task_id: int) -> dict:
+    """How a run ended, for the monitoring."""
+    state = saved_state(graph, task_id)
+    pause = waiting_for(graph, task_id) or {}
+    return {"status": status(graph, task_id), "question": pause.get("text"), "draft": state.get("draft"), "note": state.get("note")}
 
 
 def next_step(graph: CompiledStateGraph, task_id: int) -> str | None:

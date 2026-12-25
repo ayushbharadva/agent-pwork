@@ -10,6 +10,7 @@ from pathlib import Path
 
 from sarvamai import SarvamAI
 
+from app import monitor
 from app.chunker import Page
 from app.policy import Policy
 
@@ -39,15 +40,28 @@ def build_schema() -> dict:
 
 def read_paper(client: SarvamAI, path: Path, timeout: float = 180, wait: float = 2) -> list[ReadField]:
     """Start a reading job, wait until it finishes, and return the five fields."""
-    job = client.doc_ai.extract(file=[to_upload(path)], schema=json.dumps(build_schema()), language="en-IN")
-    results = wait_for(client, job.job_id, path.name, timeout, wait)
-    return [to_field(name, results.result, results.annotations) for name in Policy.model_fields]
+    model = "document-ai-extract"
+    with monitor.call("read the five fields", "generation", model=model, input=path.name) as record:
+        job = client.doc_ai.extract(file=[to_upload(path)], schema=json.dumps(build_schema()), language="en-IN")
+        results = wait_for(client, job.job_id, path.name, timeout, wait)
+        fields = [to_field(name, results.result, results.annotations) for name in Policy.model_fields]
+        output = {field.name: f"{field.value} ({field.confidence:.0%} sure)" for field in fields}
+        record.update(output=output, **monitor.cost(model, getattr(results, "usage", None)))
+    return fields
 
 
 def read_text(client: SarvamAI, path: Path, timeout: float = 180, wait: float = 2) -> list[Page]:
     """Get all the text of a paper, page by page. We search in this text later."""
-    job = client.doc_ai.parse(file=[to_upload(path)], language="en-IN", output_format="md")
-    results = wait_for(client, job.job_id, path.name, timeout, wait)
+    model = "document-ai-parse"
+    with monitor.call("read all the text", "generation", model=model, input=path.name) as record:
+        job = client.doc_ai.parse(file=[to_upload(path)], language="en-IN", output_format="md")
+        results = wait_for(client, job.job_id, path.name, timeout, wait)
+        pages = to_pages(results)
+        record.update(output=[page.blocks for page in pages], **monitor.cost(model, getattr(results, "usage", None)))
+    return pages
+
+
+def to_pages(results) -> list[Page]:
     return [
         Page(
             number=page.page_num,

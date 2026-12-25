@@ -12,6 +12,11 @@ MAIL_PORT = int(os.environ.get("MAIL_PORT", "1025"))
 MAIL_API = os.environ.get("MAIL_API", "http://127.0.0.1:8025/api/v1")
 MAIL_FROM = os.environ.get("MAIL_FROM", "me@agent-pwork.example")
 
+# Where every run is recorded. See docker-compose.langfuse.yml. Empty means: do not record.
+LANGFUSE_URL = os.environ.get("LANGFUSE_URL", "http://localhost:3001")
+LANGFUSE_PUBLIC_KEY = os.environ.get("LANGFUSE_PUBLIC_KEY", "pk-lf-agent-pwork-local")
+LANGFUSE_SECRET_KEY = os.environ.get("LANGFUSE_SECRET_KEY", "sk-lf-agent-pwork-local")
+
 # When to look for a reply. Use 1 to try it quickly.
 FOLLOW_UP_MINUTES = int(os.environ.get("FOLLOW_UP_MINUTES", 3 * 24 * 60))
 
