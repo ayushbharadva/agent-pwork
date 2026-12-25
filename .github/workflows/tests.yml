@@ -1,0 +1,51 @@
+# Runs on GitHub's computers after every push. Everything here is free: tests use a fake Sarvam, so no key is needed.
+name: Tests
+
+on: push
+
+permissions:
+  contents: read                           # it may read the code, and nothing else
+
+concurrency:                               # a newer push stops the older run
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      db:                                  # the same database as in docker-compose.yml
+        image: pgvector/pgvector:pg18
+        env:
+          POSTGRES_USER: pwork
+          POSTGRES_PASSWORD: pwork
+          POSTGRES_DB: pwork
+        ports:
+          - 5433:5432
+        options: --health-cmd "pg_isready -U pwork -d pwork" --health-interval 2s --health-timeout 3s --health-retries 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest
+      - name: The tables match app/models.py
+        run: uv run alembic upgrade head && uv run alembic check
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build                 # also checks the types
