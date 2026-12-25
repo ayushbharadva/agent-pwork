@@ -13,6 +13,7 @@ from typing import Annotated, Literal
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
+from kombu.exceptions import OperationalError
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, ConfigDict, Field
 from sarvamai import SarvamAI
@@ -20,7 +21,7 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import agent, config, pages, papers, storage
+from app import agent, config, jobs, pages, papers, storage
 from app.answerer import answer_question
 from app.comparer import compare, percent, rupees
 from app.db import get_db, get_sessions
@@ -57,14 +58,13 @@ def get_graph(request: Request) -> CompiledStateGraph:
     return request.app.state.graph
 
 
-def get_tools(
-    sarvam: Sarvam, embed: Embedder, sessions: Annotated[Callable[[], Session], Depends(get_sessions)]
-) -> agent.Tools:
-    return agent.Tools(sarvam, embed, sessions)
+def get_queue() -> Callable[[int], object]:
+    return jobs.run_task.delay
 
 
 Graph = Annotated[CompiledStateGraph, Depends(get_graph)]
-Tools = Annotated[agent.Tools, Depends(get_tools)]
+Queue = Annotated[Callable[[int], object], Depends(get_queue)]
+Sessions = Annotated[Callable[[], Session], Depends(get_sessions)]
 
 # Everything that can go wrong while we talk to Sarvam. DraftError and AnswerError are RuntimeErrors.
 SARVAM_ERRORS = (ApiError, httpx.HTTPError, RuntimeError, TimeoutError)
@@ -118,6 +118,7 @@ class TaskOut(BaseModel):
     filename: str
     status: str
     step: str | None  # the step that runs now
+    error: str | None  # why it stopped. Try again with /continue
     note: str | None  # why it ended
     new_document_id: int
     old_document_id: int | None
@@ -301,8 +302,8 @@ def ask(request: QuestionIn, db: Database, owner: Owner, sarvam: Sarvam, embed: 
 
 
 @app.post("/tasks", status_code=201)
-def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph) -> TaskOut:
-    """Make a task for a renewal letter. Then call /continue to let the agent work, and GET to follow it.
+def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
+    """Let the agent handle a renewal letter. It answers at once. Follow the work with GET /tasks/{id}.
 
     Starting twice gives you the same task.
     """
@@ -312,8 +313,7 @@ def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph) -> Tas
     if task is None or agent.status(graph, task.id) in agent.FINISHED:
         task = Task(user_id=owner, document_id=request.document_id, your_name=request.your_name)
         db.add(task)
-    db.commit()
-    return show_task(db, task, graph)
+    return hand_over(db, task, graph, queue)
 
 
 @app.get("/tasks")
@@ -321,7 +321,7 @@ def list_tasks(db: Database, owner: Owner, graph: Graph) -> list[TaskRow]:
     """Your 20 newest tasks."""
     tasks = db.scalars(select(Task).where(Task.user_id == owner).order_by(Task.id.desc()).limit(20))
     return [
-        TaskRow(id=task.id, filename=task.document.filename, status=agent.status(graph, task.id)) for task in tasks
+        TaskRow(id=task.id, filename=task.document.filename, status=show_status(task, graph)) for task in tasks
     ]
 
 
@@ -332,58 +332,64 @@ def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
 
 
 @app.post("/tasks/{task_id}/continue")
-def continue_task(task_id: int, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
-    """Let the agent work until it needs you. Also after an error: finished steps do not run again."""
-    return run(db, owner, task_id, graph, go_on(graph, tools))
+def continue_task(task_id: int, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
+    """Try again after an error. Finished steps do not run again."""
+    return hand_over(db, find_task(db, owner, task_id, lock=True), graph, queue)
 
 
 @app.post("/tasks/{task_id}/answer")
-def answer_task(task_id: int, reply: AnswerIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+def answer_task(
+    task_id: int, reply: AnswerIn, db: Database, owner: Owner, graph: Graph, queue: Queue, sessions: Sessions
+) -> TaskOut:
     """Answer the agent's question. It goes on from where it paused."""
-    return run(
-        db, owner, task_id, graph, lambda _: agent.answer(graph, task_id, reply.question_id, reply.answer, tools)
-    )
+    task = find_task(db, owner, task_id, lock=True)
+    agent.answer(graph, task_id, reply.question_id, reply.answer, sessions)
+    return hand_over(db, task, graph, queue)
 
 
 @app.post("/tasks/{task_id}/redo")
-def redo_task(task_id: int, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+def redo_task(task_id: int, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
     """You corrected a paper: look at everything again. An email that was already written is written again."""
-    return run(db, owner, task_id, graph, lambda _: agent.redo(graph, task_id, tools))
+    task = find_task(db, owner, task_id, lock=True)
+    agent.redo(graph, task_id)
+    return hand_over(db, task, graph, queue)
 
 
 @app.put("/tasks/{task_id}/draft")
-def change_draft(task_id: int, new: NewDraftIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+def change_draft(
+    task_id: int, new: NewDraftIn, db: Database, owner: Owner, graph: Graph, queue: Queue
+) -> TaskOut:
     """Change the email yourself. The new text needs a new approval."""
-    choice = {"draft": new.model_dump(include={"subject", "body"})}
-    return run(db, owner, task_id, graph, lambda _: agent.decide(graph, task_id, new.draft_version, choice, tools))
+    task = find_task(db, owner, task_id, lock=True)
+    agent.decide(graph, task_id, new.draft_version, {"draft": new.model_dump(include={"subject", "body"})})
+    return hand_over(db, task, graph, queue)
 
 
 @app.post("/tasks/{task_id}/decision")
-def decide(task_id: int, reply: DecisionIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
-    """Approve or reject the email. Nothing is sent yet: sending comes in Phase 7."""
-    choice = {"decision": reply.decision}
-    return run(db, owner, task_id, graph, lambda _: agent.decide(graph, task_id, reply.draft_version, choice, tools))
+def decide(task_id: int, reply: DecisionIn, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
+    """Approve or reject the email."""
+    task = find_task(db, owner, task_id, lock=True)
+    agent.decide(graph, task_id, reply.draft_version, {"decision": reply.decision})
+    return hand_over(db, task, graph, queue)
 
 
-def go_on(graph: CompiledStateGraph, tools: agent.Tools) -> Callable[[Task], None]:
-    def step(task: Task) -> None:
-        first = {"task_id": task.id, "owner": task.user_id, "new_id": task.document_id, "your_name": task.your_name}
-        agent.go_on(graph, task.id, first, tools)
-
-    return step
-
-
-def run(db: Session, owner: int, task_id: int, graph: CompiledStateGraph, step: Callable[[Task], None]) -> TaskOut:
-    task = find_task(db, owner, task_id, lock=True)  # a second click waits here
+def hand_over(
+    db: Session, task: Task, graph: CompiledStateGraph, queue: Callable[[int], object]
+) -> TaskOut:
+    """Give the slow part to a worker and answer at once. What you did is already saved."""
+    task.error = None
+    db.commit()  # first give the lock back, because the worker needs it
     try:
-        step(task)
-    except SARVAM_ERRORS as error:
-        raise sarvam_failed(f"finish task {task.id}. Your progress is saved", error) from error
+        queue(task.id)
+        db.refresh(task)
+    except OperationalError:
+        task.error = "The job queue does not answer. Is Redis running? Your progress is saved."
+        db.commit()
     return show_task(db, task, graph)
 
 
 def find_task(db: Session, owner: int, task_id: int, lock: bool = False) -> Task:
-    # key_share: the agent's own steps may still save rows that point to this task.
+    # The lock makes a second click wait. key_share: other rows may still point to this task.
     task = db.get(Task, task_id, with_for_update={"key_share": True} if lock else None)
     if task is None or task.user_id != owner:
         raise HTTPException(404, f"Task {task_id} not found")
@@ -407,13 +413,21 @@ def show_changes(db: Session, task: Task, state: agent.State) -> list[ChangeOut]
     ]
 
 
+def show_status(task: Task, graph: CompiledStateGraph) -> str:
+    status = agent.status(graph, task.id)
+    if status in ("new", "unfinished"):  # there is work left, so a worker has it, or it went wrong
+        return "failed" if task.error else "working"
+    return status
+
+
 def show_task(db: Session, task: Task, graph: CompiledStateGraph) -> TaskOut:
-    state, status = agent.saved_state(graph, task.id), agent.status(graph, task.id)
+    state, status = agent.saved_state(graph, task.id), show_status(task, graph)
     return TaskOut(
         id=task.id,
         filename=task.document.filename,
         status=status,
         step=agent.next_step(graph, task.id),
+        error=task.error,
         note=state.get("note"),
         new_document_id=task.document_id,
         old_document_id=state.get("old_id"),

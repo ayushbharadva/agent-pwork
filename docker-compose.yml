@@ -1,4 +1,4 @@
-# Start the database:  docker compose up -d --wait
+# Start all of them:   docker compose up -d --wait
 # Stop it:             docker compose down      (your data is kept)
 services:
   db:
@@ -18,5 +18,20 @@ services:
       timeout: 3s
       retries: 15
 
+  redis:                                   # the queue: a list of jobs waiting for the worker
+    image: redis:8-alpine
+    container_name: agent-pwork-redis
+    command: ["redis-server", "--appendonly", "yes"]   # write jobs to disk, so a restart keeps them
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
   pgdata:
+  redisdata:

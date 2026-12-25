@@ -3,9 +3,10 @@
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from kombu.exceptions import OperationalError
 
 from app.agent import build
-from app.main import app, current_user, get_graph
+from app.main import app, current_user, get_graph, get_queue
 from app.models import Approval
 from tests.fakes import MOTOR_EMAIL, upload, upload_and_read
 
@@ -14,8 +15,7 @@ def start(api, new="motor_new.pdf", old="motor_old.pdf"):
     if old:
         upload_and_read(api, old)
     document_id = upload(api, name=new).json()["id"]
-    task = api.post("/tasks", json={"document_id": document_id, "your_name": "R. Mehta"}).json()
-    return api.post(f"/tasks/{task['id']}/continue")
+    return api.post("/tasks", json={"document_id": document_id, "your_name": "R. Mehta"})
 
 
 def reply(api, answer, question_id=None):
@@ -32,7 +32,7 @@ def change(api, body, version=1):
 
 
 def test_one_run_goes_from_paper_to_draft(api):
-    assert start(api).status_code == 200
+    assert start(api).status_code == 201
     task = reply(api, "no").json()
     assert (task["status"], task["new_document_id"], task["old_document_id"]) == ("waiting_for_approval", 2, 1)
     premium, discount = task["changes"]
@@ -47,7 +47,6 @@ def test_one_run_goes_from_paper_to_draft(api):
 def test_you_can_follow_the_steps_while_the_agent_works(api, sarvam, monkeypatch):
     upload_and_read(api, "motor_old.pdf")
     document_id = upload(api, name="motor_new.pdf").json()["id"]
-    assert api.post("/tasks", json={"document_id": document_id}).json()["status"] == "new"
 
     seen, check = [], sarvam.create
 
@@ -57,8 +56,8 @@ def test_you_can_follow_the_steps_while_the_agent_works(api, sarvam, monkeypatch
         return check(**request)
 
     monkeypatch.setattr(sarvam, "create", look_while_checking)
-    api.post("/tasks/1/continue")
-    assert seen == [("unfinished", "check_safety")]
+    api.post("/tasks", json={"document_id": document_id})
+    assert seen == [("working", "check_safety")]
     assert api.get("/tasks").json() == [{"id": 1, "filename": "motor_new.pdf", "status": "waiting_for_answer"}]
 
 
@@ -66,14 +65,45 @@ def test_after_an_error_only_the_failed_step_runs_again(api, sarvam, saver, monk
     sarvam.reply = {"subject": "", "body": ""}
     start(api)
     failed = reply(api, "no")
-    assert failed.status_code == 502
-    assert "saved" in failed.json()["detail"]
-    assert api.get("/tasks/1").json()["status"] == "unfinished"
+    assert failed.json()["status"] == "failed"
+    assert "saved" in failed.json()["error"]
 
     monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))  # like a restarted server
     sarvam.reply = MOTOR_EMAIL
-    assert api.post("/tasks/1/continue").json()["status"] == "waiting_for_approval"
+    task = api.post("/tasks/1/continue").json()
+    assert (task["status"], task["error"]) == ("waiting_for_approval", None)
     assert (sarvam.papers_read, sarvam.texts_read) == (2, 2)  # two papers, each read once
+
+
+def test_the_api_answers_before_the_work_is_done(api, sarvam, monkeypatch):
+    jobs = []
+    monkeypatch.setitem(app.dependency_overrides, get_queue, lambda: jobs.append)
+    task = start(api, old=None).json()
+    assert (task["status"], jobs, sarvam.papers_read) == ("working", [1], 0)
+
+
+def test_a_dead_queue_does_not_lose_your_answer(api, monkeypatch):
+    start(api)
+
+    def no_redis(_):
+        raise OperationalError("no connection")
+
+    worker = app.dependency_overrides[get_queue]
+    monkeypatch.setitem(app.dependency_overrides, get_queue, lambda: no_redis)
+    task = reply(api, "no").json()
+    assert task["status"] == "failed"
+    assert "Is Redis running?" in task["error"]
+    monkeypatch.setitem(app.dependency_overrides, get_queue, worker)
+    assert "I did not make a claim" in api.post("/tasks/1/continue").json()["draft"]["body"]
+
+
+def test_a_job_that_runs_twice_does_the_work_once(api, sarvam):
+    start(api)
+    run_job = app.dependency_overrides[get_queue]()
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(run_job, [1, 1, 1]))
+    run_job(99)  # its task was deleted
+    assert (sarvam.papers_read, api.get("/tasks/1").json()["status"]) == (2, "waiting_for_answer")
 
 
 def test_a_trick_letter_is_blocked_before_any_email(api, sarvam):

@@ -7,8 +7,8 @@ import { Upload } from "@/components/Upload";
 import { listTasks, startTask, type Status, type TaskRow } from "@/lib/api";
 
 const STATUS: Record<Status, string> = {
-  new: "Not started",
-  unfinished: "Not finished",
+  working: "Working on it",
+  failed: "Stopped by an error",
   waiting_for_answer: "Has a question for you",
   waiting_for_approval: "Waiting for your approval",
   approved: "Approved",

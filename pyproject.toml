@@ -5,9 +5,11 @@ description = "Reads a paper, compares it with your older one, and drafts the em
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14",
+    "celery[redis]>=5.7.0",
     "fastapi>=0.115",
     "langgraph>=1.3.6",
     "langgraph-checkpoint-postgres>=3.3.0",
+    "mcp>=2.4.1",
     "pgvector>=0.3.6",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.2",

@@ -9,10 +9,11 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app import config
-from app.agent import build, open_saver
+from app.agent import Tools, build, open_saver
 from app.db import get_db, get_sessions
 from app.embedder import get_embedder
-from app.main import app, get_graph
+from app.jobs import work
+from app.main import app, get_graph, get_queue
 from app.sarvam import get_client
 from tests.fakes import FakeSarvam, fake_embed
 
@@ -73,6 +74,9 @@ def api(sessions, saver, sarvam, monkeypatch, tmp_path):
     monkeypatch.setitem(app.dependency_overrides, get_db, test_db)
     monkeypatch.setitem(app.dependency_overrides, get_sessions, lambda: sessions)
     monkeypatch.setitem(app.dependency_overrides, get_graph, lambda: build(saver))
+    # No Redis in tests: the job runs at once, with the same code as in the real worker.
+    tools = Tools(sarvam, fake_embed, sessions)
+    monkeypatch.setitem(app.dependency_overrides, get_queue, lambda: lambda task_id: work(task_id, build(saver), tools))
     monkeypatch.setitem(app.dependency_overrides, get_client, lambda: sarvam)
     monkeypatch.setitem(app.dependency_overrides, get_embedder, lambda: fake_embed)
     return TestClient(app)

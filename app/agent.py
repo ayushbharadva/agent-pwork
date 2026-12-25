@@ -24,7 +24,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
-from langgraph.types import Command, interrupt
+from langgraph.types import interrupt
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from sarvamai import SarvamAI
@@ -139,17 +139,9 @@ def plan(state: State, runtime: Runtime[Tools]) -> State:
     return {"changes": lines, "question": None}
 
 
-def ask_you(state: State, runtime: Runtime[Tools]) -> State:
-    """Pause with a question. The answer was already checked by check_answer."""
-    question = state["question"]
-    answer = interrupt(question)  # the first time, the run stops here. With your answer, it goes on
-    if question["id"] == "claim":
-        return {"made_claim": answer == "yes", "question": None}
-    if question["id"] == "old_paper":
-        return {"chosen_id": int(answer), "question": None}
-    with runtime.context.sessions() as db:
-        papers.confirm(db, state["owner"], question["document_id"], {question["field"]: answer})
-    return {"question": None}
+def ask_you(state: State) -> None:
+    """Pause with a question. answer() saves what you say and moves on from here."""
+    interrupt(state["question"])
 
 
 def prepare(state: State, runtime: Runtime[Tools]) -> State:
@@ -162,12 +154,9 @@ def prepare(state: State, runtime: Runtime[Tools]) -> State:
     return {"draft": draft.model_dump(), "draft_version": state.get("draft_version", 0) + 1}
 
 
-def approval(state: State) -> State:
-    """Pause until you approve, reject or change the email."""
-    choice = interrupt({"id": APPROVAL, "draft_version": state["draft_version"]})
-    if new_draft := choice.get("draft"):
-        return {"draft": new_draft, "draft_version": state["draft_version"] + 1, "decision": None}
-    return {"decision": choice["decision"]}
+def approval(state: State) -> None:
+    """Pause until you approve, reject or change the email. decide() saves your choice."""
+    interrupt({"id": APPROVAL, "draft_version": state["draft_version"]})
 
 
 def save_decision(state: State, runtime: Runtime[Tools]) -> State:
@@ -252,53 +241,57 @@ def go_on(graph: CompiledStateGraph, task_id: int, first: State, tools: Tools) -
     graph.invoke(first if now == "new" else None, thread(task_id), context=tools, durability="sync")
 
 
-def decide(graph: CompiledStateGraph, task_id: int, draft_version: int, choice: dict, tools: Tools) -> None:
+# The next three save what you did. They are fast. The slow work after it is a job for the worker: go_on().
+
+
+def decide(graph: CompiledStateGraph, task_id: int, draft_version: int, choice: State) -> None:
     """Your decision about the email: {"decision": "approved"}, {"decision": "rejected"} or {"draft": new text}."""
     pause = waiting_for(graph, task_id)
     if pause is None or pause["id"] != APPROVAL:
         raise NotWaiting("There is no email waiting for your approval")
     if pause["draft_version"] != draft_version:  # you were looking at an older text
         raise NotWaiting(f"The email has changed. Look at version {pause['draft_version']} first")
-    graph.invoke(Command(resume=choice), thread(task_id), context=tools, durability="sync")
+    if "draft" in choice:
+        choice = {**choice, "draft_version": draft_version + 1, "decision": None}
+    graph.update_state(thread(task_id), choice, as_node="approval")
 
 
-def redo(graph: CompiledStateGraph, task_id: int, tools: Tools) -> None:
+def redo(graph: CompiledStateGraph, task_id: int) -> None:
     """A fact was corrected, so go back to the start. Finished work, such as reading, is not paid for again."""
     if waiting_for(graph, task_id) is None:
         raise NotWaiting("This task is not waiting for you, so it cannot start again")
     # Continue as if a question was just answered: after ask_you comes read.
     fresh = {"question": None, "changes": {}, "draft": None, "decision": None}
     graph.update_state(thread(task_id), fresh, as_node="ask_you")
-    graph.invoke(None, thread(task_id), context=tools, durability="sync")
 
 
-def answer(graph: CompiledStateGraph, task_id: int, question_id: str, text: str, tools: Tools) -> None:
-    """Give your answer to the open question, and let the agent go on."""
+def answer(
+    graph: CompiledStateGraph, task_id: int, question_id: str, text: str, sessions: Callable[[], Session]
+) -> None:
+    """Your answer to the open question."""
     question = waiting_for(graph, task_id)
     if question is None or question["id"] == APPROVAL or question["id"] != question_id:  # for example, a second click
         raise NotWaiting("The agent is not waiting for an answer to this question")
-    try:
-        text = check_answer(saved_state(graph, task_id), question, text.strip(), tools)
-    except (ValueError, papers.PaperNotFound) as error:
-        raise WrongAnswer(str(error)) from None
-    graph.invoke(Command(resume=text), thread(task_id), context=tools, durability="sync")
+    with sessions() as db:
+        try:
+            fact = use_answer(db, saved_state(graph, task_id), question, text.strip())
+        except (ValueError, papers.PaperNotFound) as error:
+            raise WrongAnswer(str(error)) from None
+    graph.update_state(thread(task_id), {**fact, "question": None}, as_node="ask_you")
 
 
-def check_answer(state: State, question: Question, text: str, tools: Tools) -> str:
-    """Refuse an impossible answer before the agent sees it."""
+def use_answer(db: Session, state: State, question: Question, text: str) -> State:
+    """Turn your answer into a fact. An impossible answer is refused, and the question stays open."""
     if question["id"] == "claim":
         if text.lower() not in question["options"]:
             raise ValueError("Answer yes or no")
-        return text.lower()
-    with tools.sessions() as db:
-        if question["id"] == "old_paper":
-            if not text.isdecimal() or int(text) == state["new_id"]:
-                raise ValueError("Answer with the number of last year's paper")
-            papers.find(db, state["owner"], int(text))
-        else:
-            paper = papers.find(db, state["owner"], question["document_id"])
-            papers.refuse_wrong_values(paper, {question["field"]: text})
-    return text
+        return {"made_claim": text.lower() == "yes"}
+    if question["id"] == "old_paper":
+        if not text.isdecimal() or int(text) == state["new_id"]:
+            raise ValueError("Answer with the number of last year's paper")
+        return {"chosen_id": papers.find(db, state["owner"], int(text)).id}
+    papers.confirm(db, state["owner"], question["document_id"], {question["field"]: text})
+    return {}
 
 
 def waiting_for(graph: CompiledStateGraph, task_id: int) -> dict | None:

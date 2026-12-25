@@ -1,8 +1,8 @@
 // Every call to our Python API, and the shapes it gives back (see app/main.py).
 
 export type Status =
-  | "new"
-  | "unfinished"
+  | "working"
+  | "failed"
   | "waiting_for_answer"
   | "waiting_for_approval"
   | "approved"
@@ -15,6 +15,7 @@ export type Task = {
   filename: string;
   status: Status;
   step: string | null;
+  error: string | null;
   note: string | null;
   new_document_id: number;
   old_document_id: number | null;

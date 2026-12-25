@@ -13,7 +13,7 @@ import { useTask } from "@/lib/useTask";
 
 export default function TaskPage() {
   const id = Number(useParams<{ id: string }>().id);
-  const { task, error, busy, act, goOn } = useTask(id);
+  const { task, error, canRetry, busy, act, goOn } = useTask(id);
   const [chosen, setChosen] = useState<Place | null>(null);
   // Until you choose a paper yourself, show the one that the question is about.
   const place = chosen ?? { paperId: task?.question?.document_id ?? task?.new_document_id ?? 0, page: 1 };
@@ -47,7 +47,7 @@ export default function TaskPage() {
             {error && (
               <div className="box bad" role="alert">
                 <p>{error}</p>
-                {task?.status === "unfinished" && <button onClick={goOn}>Try again</button>}
+                {canRetry && <button onClick={goOn}>Try again</button>}
               </div>
             )}
             {task?.question && !busy && <Ask task={task} question={task.question} act={run} />}
