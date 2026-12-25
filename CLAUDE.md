@@ -26,13 +26,18 @@ How to write these notes:
 
 ## Secrets
 - The Sarvam key is in `.env`. Never read, print or commit it. Run with `uv run --env-file .env ...`.
-- All sample papers are made up. Never add real papers.
+- All sample papers are made up. Never add real papers. `uploads/` is in `.gitignore`.
 
 ## Commands
-- `uv run pytest`: all tests, free
+- `docker compose up -d --wait`, then `uv run alembic upgrade head`: start the database and create the tables
+- `uv run pytest`: all tests, free. The database must be running
+- `uv run --env-file .env uvicorn app.main:app --reload`: the API, at http://127.0.0.1:8000/docs
 - `uv run --env-file .env check samples/motor_old.pdf samples/motor_new.pdf`: the full flow, about ₹2
 - `uv run --env-file .env python -m scripts.score_reading`: reading score, about ₹6
 
 ## Gotchas
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
+- Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
+- The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.
+- There is no login yet, so the API must stay on 127.0.0.1.
 - Sarvam 105B allows 60 requests a minute.

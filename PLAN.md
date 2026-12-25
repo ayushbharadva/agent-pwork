@@ -324,7 +324,7 @@ Each step is small, ends with something you can run, and gets its own commit and
 |---|---|---|
 | 3.1 | **Database.** PostgreSQL in Docker, and the first tables through Alembic | Tables exist after one command |
 | 3.2 | **Upload endpoint.** Accept a file, check its type and size, save it | An uploaded PDF appears in the database |
-| 3.3 | **Read and compare endpoints.** Save fields, and return the changes and draft | The full flow works from the `/docs` page |
+| 3.3 | **Read, confirm and compare endpoints.** Save fields, let you confirm the unsure ones, and return the changes and draft | The full flow works from the `/docs` page |
 | 3.4 | **API tests.** Good file, wrong file type, missing document | All tests pass |
 
 ### Phase 4: Search old papers (RAG)
@@ -416,7 +416,7 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [x] **Phase 0: Setup** (0.1, 0.2, 0.3)
 - [x] **Phase 1: Read a paper** (1.1, 1.2, 1.3, 1.4): 29 of 30 fields correct, and the wrong one is flagged
 - [x] **Phase 2: Compare and draft** (2.1, 2.2, 2.3): Milestone 1 reached
-- [ ] **Phase 3: API and database** (3.1, 3.2, 3.3, 3.4)
+- [x] **Phase 3: API and database** (3.1, 3.2, 3.3, 3.4)
 - [ ] **Phase 4: Search old papers** (4.1, 4.2, 4.3, 4.4)
 - [ ] **Phase 5: Agent with approval** (5.1, 5.2, 5.3, 5.4)
 - [ ] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4)
