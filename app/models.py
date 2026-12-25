@@ -2,21 +2,34 @@
 
 from datetime import datetime
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import CheckConstraint, ForeignKey, MetaData, UniqueConstraint, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy.types import DateTime
+
+from app.embedder import SIZE
 
 
 class Base(DeclarativeBase):
     # Fixed names for rules and links, so Alembic can find them later.
     metadata = MetaData(
         naming_convention={
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
             "uq": "uq_%(table_name)s_%(column_0_name)s",
             "ck": "ck_%(table_name)s_%(constraint_name)s",
             "fk": "fk_%(table_name)s_%(column_0_name)s",
             "pk": "pk_%(table_name)s",
         }
     )
+
+
+class User(Base):
+    """The owner of papers. Until we add login (Phase 9), there is one local user."""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    email: Mapped[str] = mapped_column(unique=True)
 
 
 class Document(Base):
@@ -26,13 +39,18 @@ class Document(Base):
     __table_args__ = (CheckConstraint("status IN ('uploaded', 'read')", name="status"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     filename: Mapped[str]  # the name you gave it, only for showing
     stored_name: Mapped[str] = mapped_column(unique=True)  # the safe name on our disk
     status: Mapped[str] = mapped_column(default="uploaded")
+    indexed: Mapped[bool] = mapped_column(default=False)  # True when its text can be searched
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     fields: Mapped[list["DocumentField"]] = relationship(
         order_by="DocumentField.id", cascade="all, delete-orphan"
+    )
+    chunks: Mapped[list["Chunk"]] = relationship(
+        order_by="Chunk.id", cascade="all, delete-orphan", back_populates="document"
     )
 
 
@@ -49,3 +67,18 @@ class DocumentField(Base):
     confidence: Mapped[float]
     page: Mapped[int | None]
     confirmed: Mapped[bool] = mapped_column(default=False)  # True after you checked it
+
+
+class Chunk(Base):
+    """A small piece of a paper's text, with its numbers for search."""
+
+    __tablename__ = "chunks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    page: Mapped[int]
+    text: Mapped[str]
+    embedding: Mapped[list[float]] = mapped_column(Vector(SIZE))
+
+    document: Mapped[Document] = relationship(back_populates="chunks")

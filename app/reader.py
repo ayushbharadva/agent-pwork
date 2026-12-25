@@ -1,4 +1,4 @@
-"""Paper in, fields out. Uses Sarvam Document AI."""
+"""Paper in, fields and text out. Uses Sarvam Document AI."""
 
 import json
 import time
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from sarvamai import SarvamAI
 
+from app.chunker import Page
 from app.policy import Policy
 
 FINISHED = {"completed", "partially_completed", "failed", "rejected"}
@@ -37,22 +38,39 @@ def build_schema() -> dict:
 
 def read_paper(client: SarvamAI, path: Path, timeout: float = 180, wait: float = 2) -> list[ReadField]:
     """Start a reading job, wait until it finishes, and return the five fields."""
-    job = client.doc_ai.extract(
-        file=[(path.name, path.read_bytes(), FILE_TYPES[path.suffix.lower()])],
-        schema=json.dumps(build_schema()),
-        language="en-IN",
-    )
+    job = client.doc_ai.extract(file=[to_upload(path)], schema=json.dumps(build_schema()), language="en-IN")
+    results = wait_for(client, job.job_id, path.name, timeout, wait)
+    return [to_field(name, results.result, results.annotations) for name in Policy.model_fields]
 
+
+def read_text(client: SarvamAI, path: Path, timeout: float = 180, wait: float = 2) -> list[Page]:
+    """Get all the text of a paper, page by page. We search in this text later."""
+    job = client.doc_ai.parse(file=[to_upload(path)], language="en-IN", output_format="md")
+    results = wait_for(client, job.job_id, path.name, timeout, wait)
+    return [
+        Page(
+            number=page.page_num,
+            blocks=[block.text for block in sorted(page.blocks or [], key=lambda b: b.reading_order or 0) if block.text],
+        )
+        for document in results.documents
+        for page in document.pages or []
+    ]
+
+
+def to_upload(path: Path) -> tuple[str, bytes, str]:
+    return path.name, path.read_bytes(), FILE_TYPES[path.suffix.lower()]
+
+
+def wait_for(client: SarvamAI, job_id: str, name: str, timeout: float, wait: float):
+    """Ask Sarvam every few seconds until the job is done, then return its results."""
     deadline = time.monotonic() + timeout
-    while (status := client.doc_ai.get_status(job_id=job.job_id).status) not in FINISHED:
+    while (status := client.doc_ai.get_status(job_id=job_id).status) not in FINISHED:
         if time.monotonic() > deadline:
-            raise TimeoutError(f"{path.name}: still '{status}' after {timeout} seconds")
+            raise TimeoutError(f"{name}: still '{status}' after {timeout} seconds")
         time.sleep(wait)
     if status != "completed":
-        raise RuntimeError(f"{path.name}: reading ended as '{status}'")
-
-    results = client.doc_ai.get_results(job_id=job.job_id)
-    return [to_field(name, results.result, results.annotations) for name in Policy.model_fields]
+        raise RuntimeError(f"{name}: reading ended as '{status}'")
+    return client.doc_ai.get_results(job_id=job_id)
 
 
 def to_field(name: str, result: dict, annotations: dict) -> ReadField:

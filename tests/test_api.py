@@ -1,7 +1,9 @@
 """The whole API with a real database and a fake Sarvam, so the tests cost nothing."""
 
 import json
+import re
 import time
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,7 +13,9 @@ from fastapi.testclient import TestClient
 
 from app import config, storage
 from app.db import get_db
-from app.main import app
+from app.embedder import get_embedder
+from app.main import app, current_user
+from app.models import Chunk
 from app.sarvam import get_client
 
 SAMPLES = Path(__file__).parent.parent / "samples"
@@ -30,17 +34,28 @@ class FakeSarvam:
     def __init__(self):
         self.doc_ai = self.chat = self
         self.confidence, self.status, self.email = 0.99, "completed", MOTOR_EMAIL
-        self.papers_read = self.emails_written = 0
+        self.papers_read = self.texts_read = self.emails_written = 0
+        self.parse_status = "completed"
 
     def extract(self, file, **_):
         self.papers_read += 1
         self.facts = FACTS[file[0][1]]
         return SimpleNamespace(job_id="job-1")
 
+    def parse(self, file, **_):
+        self.texts_read += 1
+        self.facts = FACTS[file[0][1]]
+        return SimpleNamespace(job_id="job-text")
+
     def get_status(self, job_id):
-        return SimpleNamespace(status=self.status)
+        return SimpleNamespace(status=self.parse_status if job_id == "job-text" else self.status)
 
     def get_results(self, job_id):
+        if job_id == "job-text":
+            lines = [f"{name}: {value}" for name, value in self.facts.items()]
+            blocks = [SimpleNamespace(text=line, reading_order=number) for number, line in enumerate(lines)]
+            page = SimpleNamespace(page_num=1, blocks=blocks)
+            return SimpleNamespace(documents=[SimpleNamespace(pages=[page])])
         notes = {name: {"confidence": self.confidence, "sources": [{"page_num": 1}]} for name in self.facts}
         return SimpleNamespace(result=self.facts, annotations=notes)
 
@@ -55,6 +70,17 @@ def sarvam():
     return FakeSarvam()
 
 
+def fake_embed(texts):
+    """Same word, same number. Texts that share words end up close together."""
+    vectors = []
+    for text in texts:
+        vector = [0.0] * 768
+        for word in re.findall(r"\w+", text.lower()):
+            vector[zlib.crc32(word.encode()) % 768] += 1.0
+        vectors.append(vector)
+    return vectors
+
+
 @pytest.fixture
 def api(sessions, sarvam, monkeypatch, tmp_path):
     def test_db():
@@ -64,6 +90,7 @@ def api(sessions, sarvam, monkeypatch, tmp_path):
     monkeypatch.setattr(config, "UPLOAD_DIR", tmp_path / "uploads")
     monkeypatch.setitem(app.dependency_overrides, get_db, test_db)
     monkeypatch.setitem(app.dependency_overrides, get_client, lambda: sarvam)
+    monkeypatch.setitem(app.dependency_overrides, get_embedder, lambda: fake_embed)
     return TestClient(app)
 
 
@@ -139,7 +166,7 @@ def test_two_clicks_at_the_same_time_pay_only_once(api, sarvam, monkeypatch):
     with ThreadPoolExecutor(2) as pool:
         clicks = list(pool.map(lambda _: api.post(f"/documents/{document_id}/read"), range(2)))
     assert [click.json()["status"] for click in clicks] == ["read", "read"]
-    assert sarvam.papers_read == 1
+    assert (sarvam.papers_read, sarvam.texts_read) == (1, 1)
 
 
 def test_when_reading_fails_nothing_is_saved_and_you_can_try_again(api, sarvam):
@@ -149,6 +176,35 @@ def test_when_reading_fails_nothing_is_saved_and_you_can_try_again(api, sarvam):
     assert api.get(f"/documents/{document_id}").json()["status"] == "uploaded"
     sarvam.status = "completed"
     assert api.post(f"/documents/{document_id}/read").json()["status"] == "read"
+
+
+def test_reading_saves_searchable_chunks(api, sessions):
+    document_id = upload_and_read(api, "motor_new.pdf")
+    with sessions() as db:
+        (chunk,) = db.query(Chunk).all()
+        assert (chunk.document_id, chunk.user_id, chunk.page) == (document_id, 1, 1)
+        assert "policy_number: MH-4471" in chunk.text
+        assert len(chunk.embedding) == 768
+
+
+def test_if_the_text_fails_the_fields_are_kept_and_not_paid_for_again(api, sarvam):
+    document_id = upload(api).json()["id"]
+    sarvam.parse_status = "failed"
+    assert api.post(f"/documents/{document_id}/read").status_code == 502
+    assert api.get(f"/documents/{document_id}").json()["status"] == "read"
+    sarvam.parse_status = "completed"
+    assert api.post(f"/documents/{document_id}/read").status_code == 200
+    assert (sarvam.papers_read, sarvam.texts_read) == (1, 2)
+
+
+def test_another_user_cannot_see_or_use_my_paper(api, monkeypatch):
+    document_id = upload_and_read(api, "motor_new.pdf")
+    monkeypatch.setitem(app.dependency_overrides, current_user, lambda: 2)
+    assert api.get(f"/documents/{document_id}").status_code == 404
+    assert api.post(f"/documents/{document_id}/read").status_code == 404
+    assert api.patch(f"/documents/{document_id}/fields", json={"premium": "1"}).status_code == 404
+    pair = {"old_document_id": document_id, "new_document_id": document_id}
+    assert api.post("/compare", json=pair).status_code == 404
 
 
 def test_an_unsure_field_must_be_confirmed_before_comparing(api, sarvam):

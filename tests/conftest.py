@@ -38,4 +38,6 @@ def sessions(test_engine):
     """Every test starts with empty tables."""
     with test_engine.begin() as connection:
         connection.execute(text("TRUNCATE documents RESTART IDENTITY CASCADE"))
+        connection.execute(text("DELETE FROM users WHERE id > 1"))
+        connection.execute(text("INSERT INTO users (id, email) VALUES (2, 'someone@else')"))
     return sessionmaker(test_engine, expire_on_commit=False)

@@ -15,18 +15,29 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy.orm import Session
 
 from app import storage
+from app.chunker import split, title_of
 from app.checker import fields_to_confirm, invalid_fields
 from app.comparer import compare
 from app.db import get_db
 from app.drafter import Email, draft_email
-from app.models import Document, DocumentField
+from app.embedder import Embed, as_paper, get_embedder
+from app.models import Chunk, Document, DocumentField
 from app.policy import Policy
-from app.reader import ReadField, read_paper
+from app.reader import ReadField, read_paper, read_text
 from app.sarvam import get_client
 
 app = FastAPI(title="agent-pwork")
 Database = Annotated[Session, Depends(get_db)]
 Sarvam = Annotated[SarvamAI, Depends(get_client)]
+Embedder = Annotated[Embed, Depends(get_embedder)]
+
+
+def current_user() -> int:
+    """The one local user. Phase 9 replaces this with a real login."""
+    return 1
+
+
+Owner = Annotated[int, Depends(current_user)]
 
 # Everything that can go wrong while we talk to Sarvam. DraftError is a RuntimeError.
 SARVAM_ERRORS = (ApiError, httpx.HTTPError, RuntimeError, TimeoutError)
@@ -71,7 +82,7 @@ class CompareOut(BaseModel):
 
 
 @app.post("/documents", status_code=201)
-def upload(file: UploadFile, db: Database) -> DocumentOut:
+def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
     """Upload a policy or a renewal letter."""
     content = file.file.read(storage.MAX_BYTES + 1)  # never load a huge file into memory
     try:
@@ -81,7 +92,7 @@ def upload(file: UploadFile, db: Database) -> DocumentOut:
     except storage.WrongFileType as error:
         raise HTTPException(415, str(error)) from None
 
-    document = Document(filename=file.filename or "unnamed", stored_name=stored_name)
+    document = Document(user_id=owner, filename=file.filename or "unnamed", stored_name=stored_name)
     try:
         db.add(document)
         db.commit()
@@ -92,16 +103,17 @@ def upload(file: UploadFile, db: Database) -> DocumentOut:
 
 
 @app.get("/documents/{document_id}")
-def get_document(document_id: int, db: Database) -> DocumentOut:
+def get_document(document_id: int, db: Database, owner: Owner) -> DocumentOut:
     """See a paper and its fields."""
-    return show(find(db, document_id))
+    return show(find(db, owner, document_id))
 
 
 @app.post("/documents/{document_id}/read")
-def read(document_id: int, db: Database, sarvam: Sarvam) -> DocumentOut:
-    """Read the five fields with Sarvam and save them. A paper is paid for only once."""
+def read(document_id: int, db: Database, owner: Owner, sarvam: Sarvam, embed: Embedder) -> DocumentOut:
+    """Read the five fields and all the text, and save them. A paper is paid for only once."""
     # The lock makes a second click wait, so we never pay twice for the same paper.
-    document = find(db, document_id, lock=True)
+    # Each part is saved by itself: if the second fails, trying again does not repeat the first.
+    document = find(db, owner, document_id, lock=True)
     if document.status == "uploaded":
         try:
             fields = read_paper(sarvam, storage.file_path(document.stored_name))
@@ -118,13 +130,22 @@ def read(document_id: int, db: Database, sarvam: Sarvam) -> DocumentOut:
         ]
         document.status = "read"
         db.commit()
+
+    document = find(db, owner, document_id, lock=True)
+    if not document.indexed:
+        try:
+            document.chunks = make_chunks(document, sarvam, embed)
+        except SARVAM_ERRORS as error:
+            raise sarvam_failed("prepare the paper for search", error) from error
+        document.indexed = True
+        db.commit()
     return show(document)
 
 
 @app.patch("/documents/{document_id}/fields")
-def confirm_fields(document_id: int, corrections: Corrections, db: Database) -> DocumentOut:
+def confirm_fields(document_id: int, corrections: Corrections, db: Database, owner: Owner) -> DocumentOut:
     """Confirm or correct fields that the AI was not sure about."""
-    document = find(db, document_id, lock=True)
+    document = find(db, owner, document_id, lock=True)
     if document.status != "read":
         raise HTTPException(409, f"Read document {document_id} first")
 
@@ -143,10 +164,10 @@ def confirm_fields(document_id: int, corrections: Corrections, db: Database) -> 
 
 
 @app.post("/compare")
-def compare_documents(request: CompareIn, db: Database, sarvam: Sarvam) -> CompareOut:
+def compare_documents(request: CompareIn, db: Database, owner: Owner, sarvam: Sarvam) -> CompareOut:
     """Find what changed and draft the email. Nothing is sent."""
-    old = to_policy(find(db, request.old_document_id))
-    new = to_policy(find(db, request.new_document_id))
+    old = to_policy(find(db, owner, request.old_document_id))
+    new = to_policy(find(db, owner, request.new_document_id))
     try:
         changes = compare(old, new)
     except ValueError as error:
@@ -161,11 +182,23 @@ def compare_documents(request: CompareIn, db: Database, sarvam: Sarvam) -> Compa
     return CompareOut(changes=changes.lines(), email=email)
 
 
-def find(db: Session, document_id: int, lock: bool = False) -> Document:
-    document = db.get(Document, document_id, with_for_update=lock or None)
-    if document is None:
+def find(db: Session, owner: int, document_id: int, lock: bool = False) -> Document:
+    # populate_existing: after waiting for the lock, load the row again. It may have changed.
+    document = db.get(Document, document_id, with_for_update=lock or None, populate_existing=lock)
+    if document is None or document.user_id != owner:  # do not even say that it exists
         raise HTTPException(404, f"Document {document_id} not found")
     return document
+
+
+def make_chunks(document: Document, sarvam: SarvamAI, embed: Embed) -> list[Chunk]:
+    """Read the text, cut it into pieces, and turn each piece into numbers."""
+    pages = read_text(sarvam, storage.file_path(document.stored_name))
+    pieces, title = split(pages), title_of(pages)
+    vectors = embed([as_paper(title, piece.text) for piece in pieces])
+    return [
+        Chunk(user_id=document.user_id, page=piece.page, text=piece.text, embedding=vector)
+        for piece, vector in zip(pieces, vectors, strict=True)
+    ]
 
 
 def reasons_to_confirm(document: Document) -> dict[str, str]:
