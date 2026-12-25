@@ -108,6 +108,7 @@ def test_another_user_cannot_see_or_start_my_task(api, monkeypatch):
     assert reply(api, "no", "claim").status_code == 404
     assert decide(api, "approved").status_code == 404
     assert change(api, "New text").status_code == 404
+    assert api.post("/tasks/1/redo").status_code == 404
     assert api.post("/tasks", json={"document_id": 2}).status_code == 404
     # The old paper of another person is never used, even with the same policy number.
     assert api.get("/tasks").json() == []
@@ -253,3 +254,38 @@ def test_an_answer_cannot_approve_an_email(drafted):
 
 def test_an_empty_email_is_refused(drafted):
     assert change(drafted, "  ").status_code == 422
+
+
+# Corrections
+
+
+def test_you_can_confirm_all_unsure_fields_at_once(api, sarvam):
+    upload_and_read(api, "motor_old.pdf")
+    sarvam.confidence = 0.79
+    question = start(api, old=None).json()["question"]
+    assert (question["document_id"], question["field"]) == (2, "insurer")
+    fields = api.get("/documents/2").json()["fields"]
+    api.patch("/documents/2/fields", json={field["name"]: field["value"] for field in fields})
+    assert api.post("/tasks/1/redo").json()["question"]["id"] == "claim"
+
+
+def test_a_correction_after_the_email_writes_a_new_email(drafted, sarvam):
+    drafted.patch("/documents/2/fields", json={"premium": "8000", "discount_percent": "20"})
+    sarvam.reply = {"subject": "MH-4471", "body": "MH-4471 went from ₹7,800 to ₹8,000. Why?"}
+    task = drafted.post("/tasks/1/redo").json()
+    assert (task["status"], task["draft_version"]) == ("waiting_for_approval", 2)
+    assert "₹8,000" in task["draft"]["body"]
+    assert "claim" not in task["draft"]["body"]  # the discount is fine now
+    assert decide(drafted, "approved", version=1).status_code == 409
+    assert sarvam.papers_read == 2  # nothing was read or paid for again
+
+
+def test_a_correction_can_show_that_nothing_got_worse(drafted):
+    drafted.patch("/documents/2/fields", json={"premium": "7800", "discount_percent": "20"})
+    task = drafted.post("/tasks/1/redo").json()
+    assert (task["status"], task["draft"]) == ("nothing_to_do", None)
+
+
+def test_a_decided_task_cannot_start_again(drafted):
+    decide(drafted, "approved")
+    assert drafted.post("/tasks/1/redo").status_code == 409

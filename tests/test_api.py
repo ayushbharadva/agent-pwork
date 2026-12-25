@@ -22,7 +22,7 @@ def saved_files():
 def test_a_good_file_is_saved(api):
     response = upload(api)
     assert response.status_code == 201
-    assert response.json() == {"id": 1, "filename": "motor_old.pdf", "status": "uploaded", "safe": None, "fields": []}
+    assert response.json() == {"id": 1, "filename": "motor_old.pdf", "status": "uploaded", "pages": 1, "safe": None, "fields": []}
     assert [file.read_bytes() for file in saved_files()] == [(SAMPLES / "motor_old.pdf").read_bytes()]
 
 
@@ -42,6 +42,43 @@ def test_a_trick_file_name_cannot_leave_the_folder(api):
     assert upload(api, b"%PDF-1.4", "../../evil.pdf").status_code == 201
     (file,) = saved_files()
     assert "evil" not in file.name
+
+
+# Pages as pictures
+
+
+def test_a_pdf_page_becomes_a_picture(api):
+    upload(api)
+    page = api.get("/documents/1/pages/1")
+    assert page.headers["content-type"] == "image/png"
+    assert page.headers["x-content-type-options"] == "nosniff"
+    assert page.content.startswith(b"\x89PNG")
+
+
+def test_a_photo_is_shown_as_it_is(api):
+    photo = b"\xff\xd8\xff a photo"
+    upload(api, photo, "photo.jpg")
+    page = api.get("/documents/1/pages/1")
+    assert (page.content, page.headers["content-type"]) == (photo, "image/jpeg")
+    assert api.get("/documents/1/pages/2").status_code == 404
+
+
+@pytest.mark.parametrize("number", [0, 2, -1])
+def test_a_page_that_does_not_exist_gives_404(api, number):
+    upload(api)
+    assert api.get(f"/documents/1/pages/{number}").status_code == 404
+
+
+def test_a_broken_pdf_does_not_crash_the_server(api):
+    assert upload(api, b"%PDF-1.4 broken").json()["pages"] == 0
+    assert api.get("/documents/1/pages/1").status_code == 404
+
+
+def test_many_pages_at_the_same_time_work(api):
+    upload(api)
+    with ThreadPoolExecutor(8) as pool:
+        codes = set(pool.map(lambda _: api.get("/documents/1/pages/1").status_code, range(16)))
+    assert codes == {200}
 
 
 # Read and confirm
@@ -129,6 +166,7 @@ def test_another_user_cannot_see_or_use_my_paper(api, monkeypatch):
     document_id = upload_and_read(api, "motor_new.pdf")
     monkeypatch.setitem(app.dependency_overrides, current_user, lambda: 2)
     assert api.get(f"/documents/{document_id}").status_code == 404
+    assert api.get(f"/documents/{document_id}/pages/1").status_code == 404
     assert api.post(f"/documents/{document_id}/read").status_code == 404
     assert api.patch(f"/documents/{document_id}/fields", json={"premium": "1"}).status_code == 404
     pair = {"old_document_id": document_id, "new_document_id": document_id}

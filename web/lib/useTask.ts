@@ -11,8 +11,8 @@ export function useTask(id: number) {
   const running = useRef(false);
 
   const act = useCallback(
-    async (work: () => Promise<Task>) => {
-      if (running.current) return; // a second click does nothing
+    async (work: () => Promise<Task>): Promise<boolean> => {
+      if (running.current) return false; // a second click does nothing
       running.current = true;
       setBusy(true);
       setError("");
@@ -24,10 +24,13 @@ export function useTask(id: number) {
         const done = await work();
         running.current = false;
         setTask(done);
+        return true;
       } catch (problem) {
         running.current = false;
         setError((problem as Error).message);
-        setTask((await getTask(id).catch(() => null)) ?? null);
+        const now = await getTask(id).catch(() => null);
+        if (now) setTask(now);
+        return false;
       } finally {
         clearInterval(timer);
         setBusy(false);

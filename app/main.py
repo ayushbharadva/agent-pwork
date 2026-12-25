@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, ConfigDict, Field
@@ -19,7 +19,7 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import agent, config, papers, storage
+from app import agent, config, pages, papers, storage
 from app.answerer import answer_question
 from app.comparer import compare
 from app.db import get_db, get_sessions
@@ -92,6 +92,8 @@ class QuestionOut(BaseModel):
     id: str
     text: str
     options: list[str]  # empty means: type the answer
+    document_id: int | None = None  # the paper with the field to check
+    field: str | None = None
 
 
 class TaskOut(BaseModel):
@@ -142,6 +144,7 @@ class DocumentOut(BaseModel):
     id: int
     filename: str
     status: str
+    pages: int
     safe: bool | None  # false: its text may give orders to an AI, so nothing uses it. Empty: not checked yet
     fields: list[FieldOut]
 
@@ -210,6 +213,19 @@ def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
 def get_document(document_id: int, db: Database, owner: Owner) -> DocumentOut:
     """See a paper and its fields."""
     return show(papers.find(db, owner, document_id))
+
+
+@app.get("/documents/{document_id}/pages/{number}")
+def get_page(document_id: int, number: int, db: Database, owner: Owner) -> Response:
+    """One page of a paper, as a picture."""
+    document = papers.find(db, owner, document_id)
+    try:
+        content, media_type = pages.picture(storage.file_path(document.stored_name), number)
+    except pages.NoSuchPage as error:
+        raise HTTPException(404, str(error)) from None
+    # nosniff: the browser must treat it as a picture and nothing else. private: only your browser may keep it.
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"}
+    return Response(content, media_type=media_type, headers=headers)
 
 
 @app.post("/documents/{document_id}/read")
@@ -312,6 +328,12 @@ def answer_task(task_id: int, reply: AnswerIn, db: Database, owner: Owner, graph
     )
 
 
+@app.post("/tasks/{task_id}/redo")
+def redo_task(task_id: int, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
+    """You corrected a paper: look at everything again. An email that was already written is written again."""
+    return run(db, owner, task_id, graph, lambda _: agent.redo(graph, task_id, tools))
+
+
 @app.put("/tasks/{task_id}/draft")
 def change_draft(task_id: int, new: NewDraftIn, db: Database, owner: Owner, graph: Graph, tools: Tools) -> TaskOut:
     """Change the email yourself. The new text needs a new approval."""
@@ -388,6 +410,7 @@ def show(document: Document) -> DocumentOut:
         id=document.id,
         filename=document.filename,
         status=document.status,
+        pages=pages.count_pages(storage.file_path(document.stored_name)),
         safe=None if document.unsafe_score is None else document.safe,
         fields=[
             FieldOut(

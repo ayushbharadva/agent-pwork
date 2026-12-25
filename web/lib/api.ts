@@ -19,14 +19,36 @@ export type Task = {
   new_document_id: number;
   old_document_id: number | null;
   changes: string[];
-  question: { id: string; text: string; options: string[] } | null;
+  question: Question | null;
   draft: { subject: string; body: string } | null;
   draft_version: number | null;
 };
 
+export type Question = {
+  id: string;
+  text: string;
+  options: string[];
+  document_id: number | null;
+  field: string | null;
+};
+
 export type TaskRow = Pick<Task, "id" | "filename" | "status">;
 
-export type Paper = { id: number; filename: string };
+export type Field = {
+  name: string;
+  value: string | null;
+  page: number | null;
+  please_confirm: string | null; // why you should check it. Empty when the field is fine
+};
+
+export type Paper = {
+  id: number;
+  filename: string;
+  status: "uploaded" | "read";
+  pages: number;
+  safe: boolean | null;
+  fields: Field[];
+};
 
 async function call<T>(method: string, path: string, body?: object | FormData): Promise<T> {
   const isForm = body instanceof FormData;
@@ -58,3 +80,11 @@ export const getTask = (id: number) => call<Task>("GET", `/tasks/${id}`);
 export const startTask = (documentId: number, name: string) =>
   call<Task>("POST", "/tasks", { document_id: documentId, your_name: name || null });
 export const continueTask = (id: number) => call<Task>("POST", `/tasks/${id}/continue`);
+export const answerTask = (id: number, questionId: string, answer: string) =>
+  call<Task>("POST", `/tasks/${id}/answer`, { question_id: questionId, answer });
+export const redoTask = (id: number) => call<Task>("POST", `/tasks/${id}/redo`);
+
+export const getPaper = (id: number) => call<Paper>("GET", `/documents/${id}`);
+export const saveFields = (id: number, values: Record<string, string>) =>
+  call<Paper>("PATCH", `/documents/${id}/fields`, values);
+export const pageUrl = (id: number, page: number) => `/api/documents/${id}/pages/${page}`;

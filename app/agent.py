@@ -61,7 +61,7 @@ class State(TypedDict, total=False):
     question: Question | None
     made_claim: bool | None  # last year. Empty when it does not matter
     changes: list[str]
-    draft: dict[str, str]
+    draft: dict[str, str] | None
     draft_version: int  # goes up with every change of the text
     decision: str | None  # "approved" or "rejected"
     outcome: str  # how it ended. Empty while there is work left
@@ -155,8 +155,10 @@ def prepare(state: State, runtime: Runtime[Tools]) -> State:
     """Write the email."""
     with runtime.context.sessions() as db:
         changes = compare(*policies(db, state))
-    draft = draft_email(runtime.context.sarvam, changes, state["your_name"], state.get("made_claim"))
-    return {"draft": draft.model_dump(), "draft_version": 1}
+    # A claim explains a lost discount. If the discount is fine after a correction, do not mention it.
+    made_claim = state.get("made_claim") if changes.new_discount < changes.old_discount else None
+    draft = draft_email(runtime.context.sarvam, changes, state["your_name"], made_claim)
+    return {"draft": draft.model_dump(), "draft_version": state.get("draft_version", 0) + 1}
 
 
 def approval(state: State) -> State:
@@ -257,6 +259,15 @@ def decide(graph: CompiledStateGraph, task_id: int, draft_version: int, choice: 
     if pause["draft_version"] != draft_version:  # you were looking at an older text
         raise NotWaiting(f"The email has changed. Look at version {pause['draft_version']} first")
     graph.invoke(Command(resume=choice), thread(task_id), context=tools, durability="sync")
+
+
+def redo(graph: CompiledStateGraph, task_id: int, tools: Tools) -> None:
+    """A fact was corrected, so go back to the start. Finished work, such as reading, is not paid for again."""
+    if waiting_for(graph, task_id) is None:
+        raise NotWaiting("This task is not waiting for you, so it cannot start again")
+    # Continue as if a question was just answered: after ask_you comes read.
+    graph.update_state(thread(task_id), {"question": None, "draft": None, "decision": None}, as_node="ask_you")
+    graph.invoke(None, thread(task_id), context=tools, durability="sync")
 
 
 def answer(graph: CompiledStateGraph, task_id: int, question_id: str, text: str, tools: Tools) -> None:

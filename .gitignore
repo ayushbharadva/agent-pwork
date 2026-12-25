@@ -8,3 +8,5 @@ node_modules/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+# Next.js writes this file by itself
+web/AGENTS.md
