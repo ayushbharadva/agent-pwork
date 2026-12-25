@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { getPaper, redoTask, saveFields, type Paper, type Task } from "@/lib/api";
 import { Fields } from "./Fields";
-import { PaperView } from "./PaperView";
+import { PaperView, scrollToPaper } from "./PaperView";
 
 export type Place = { paperId: number; page: number };
 
@@ -12,7 +12,7 @@ type Props = {
   busy: boolean;
   place: Place;
   onPlace: (place: Place) => void;
-  act: (work: () => Promise<Task>) => Promise<void>;
+  act: (work: () => Promise<Task>) => Promise<boolean>;
 };
 
 /** Both papers, each beside its facts. */
@@ -30,7 +30,7 @@ export function Papers({ task, busy, place, onPlace, act }: Props) {
   const paper = papers[place.paperId];
   const locked = busy || !["waiting_for_answer", "waiting_for_approval"].includes(task.status);
   return (
-    <section className="band" id="papers">
+    <section className="band">
       <div className="in">
         <div className="tabs" role="group" aria-label="Which paper to show">
           <button aria-pressed={place.paperId === newId} onClick={() => onPlace({ paperId: newId, page: 1 })}>
@@ -53,7 +53,10 @@ export function Papers({ task, busy, place, onPlace, act }: Props) {
                 paper={paper}
                 locked={locked}
                 rewrites={!!task.draft}
-                onPage={(page) => onPlace({ ...place, page })}
+                onPage={(page) => {
+                  onPlace({ ...place, page });
+                  scrollToPaper();
+                }}
                 onSave={async (values) => {
                   await saveFields(paper.id, values);
                   await act(() => redoTask(task.id));

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { answerTask, getPaper, type Question, type Task } from "@/lib/api";
 import { Upload } from "./Upload";
 
-type Props = { task: Task; question: Question; act: (work: () => Promise<Task>) => Promise<void> };
+type Props = { task: Task; question: Question; act: (work: () => Promise<Task>) => Promise<boolean> };
 
 /** The agent's question, with the fastest way to answer it. */
 export function Ask({ task, question, act }: Props) {
@@ -29,7 +29,7 @@ export function Ask({ task, question, act }: Props) {
   }
   return (
     <div className="box ask">
-      <h2>{isPaper && question.options.length ? "Which one is last year's paper?" : question.text}</h2>
+      <h2>{question.text}</h2>
       {question.options.map((option) => (
         <button key={option} onClick={() => answer(option)}>
           {isPaper ? `${names[option] ?? "Paper"} (number ${option})` : option === "yes" ? "Yes" : option === "no" ? "No" : option}

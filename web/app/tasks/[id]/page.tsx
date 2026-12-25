@@ -6,6 +6,7 @@ import { Ask } from "@/components/Ask";
 import { Changes } from "@/components/Changes";
 import { Draft } from "@/components/Draft";
 import { Papers, type Place } from "@/components/Papers";
+import { scrollToPaper } from "@/components/PaperView";
 import { Steps } from "@/components/Steps";
 import type { Proof, Task } from "@/lib/api";
 import { useTask } from "@/lib/useTask";
@@ -22,12 +23,14 @@ export default function TaskPage() {
   }, [busy]);
 
   async function run(work: () => Promise<Task>) {
-    if (await act(work)) setChosen(null); // after an error, stay at the same paper
+    const done = await act(work);
+    if (done) setChosen(null); // after an error, stay at the same paper
+    return done;
   }
 
   function showSource(proof: Proof) {
     setChosen({ paperId: proof.document_id, page: proof.page ?? 1 });
-    document.getElementById("papers")?.scrollIntoView({ behavior: "smooth" });
+    scrollToPaper();
   }
 
   return (
@@ -38,8 +41,8 @@ export default function TaskPage() {
           {task && <Steps task={task} busy={busy} />}
         </div>
       </header>
-      {(error || (task && !busy)) && (
-        <section className="band now">
+      {(error || (task && (!busy || task.changes.length > 0))) && (
+        <section className="band work">
           <div className="in">
             {error && (
               <div className="box bad" role="alert">
@@ -49,8 +52,17 @@ export default function TaskPage() {
             )}
             {task?.question && !busy && <Ask task={task} question={task.question} act={run} />}
             {task?.note && !busy && <div className="box"><h2>{task.note}</h2></div>}
-            {task && !busy && <Changes changes={task.changes} onShow={showSource} />}
-            {task?.draft && !busy && <Draft draft={task.draft} version={task.draft_version} />}
+            {task && <Changes changes={task.changes} onShow={showSource} />}
+            {task?.draft && (
+              <Draft
+                key={task.draft_version}
+                task={task}
+                draft={task.draft}
+                version={task.draft_version ?? 1}
+                busy={busy}
+                act={run}
+              />
+            )}
           </div>
         </section>
       )}

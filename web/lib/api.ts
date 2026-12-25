@@ -92,3 +92,7 @@ export const getPaper = (id: number) => call<Paper>("GET", `/documents/${id}`);
 export const saveFields = (id: number, values: Record<string, string>) =>
   call<Paper>("PATCH", `/documents/${id}/fields`, values);
 export const pageUrl = (id: number, page: number) => `/api/documents/${id}/pages/${page}`;
+export const decideTask = (id: number, version: number, decision: "approved" | "rejected") =>
+  call<Task>("POST", `/tasks/${id}/decision`, { draft_version: version, decision });
+export const changeDraft = (id: number, version: number, subject: string, body: string) =>
+  call<Task>("PUT", `/tasks/${id}/draft`, { draft_version: version, subject, body });

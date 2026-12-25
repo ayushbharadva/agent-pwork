@@ -290,6 +290,12 @@ def test_a_correction_can_show_that_nothing_got_worse(drafted):
     assert (task["status"], task["draft"]) == ("nothing_to_do", None)
 
 
+def test_old_changes_disappear_when_the_old_paper_no_longer_fits(drafted):
+    drafted.patch("/documents/2/fields", json={"policy_number": "ZZ-1"})
+    task = drafted.post("/tasks/1/redo").json()
+    assert (task["question"]["id"], task["changes"], task["draft"]) == ("old_paper", [], None)
+
+
 def test_a_decided_task_cannot_start_again(drafted):
     decide(drafted, "approved")
     assert drafted.post("/tasks/1/redo").status_code == 409

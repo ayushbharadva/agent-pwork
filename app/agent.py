@@ -100,7 +100,8 @@ def check_safety(state: State, runtime: Runtime[Tools]) -> State:
         for paper_id in given_papers(state):
             paper = papers.check(db, state["owner"], paper_id, runtime.context.sarvam)
             if not paper.safe:
-                return {"outcome": "blocked", "note": f"The text of {paper.filename} may give orders to an AI"}
+                note = f"I stopped here: the text of {paper.filename} may give orders to an AI. No email was written."
+                return {"outcome": "blocked", "note": note}
     return {}
 
 
@@ -200,7 +201,7 @@ def which_old_paper(db: Session, new: Document, problem: str = "") -> Question:
         names = ", ".join(f"{paper.id} ({paper.filename})" for paper in found)
         text = f"I found more than one older paper. Which one is last year's? {names}"
     else:
-        text = "I could not find last year's paper. Upload it, then answer with its number."
+        text = "I could not find last year's paper. Please upload it."
     return Question(id="old_paper", text=problem + text, options=[str(paper.id) for paper in found])
 
 
@@ -266,7 +267,8 @@ def redo(graph: CompiledStateGraph, task_id: int, tools: Tools) -> None:
     if waiting_for(graph, task_id) is None:
         raise NotWaiting("This task is not waiting for you, so it cannot start again")
     # Continue as if a question was just answered: after ask_you comes read.
-    graph.update_state(thread(task_id), {"question": None, "draft": None, "decision": None}, as_node="ask_you")
+    fresh = {"question": None, "changes": {}, "draft": None, "decision": None}
+    graph.update_state(thread(task_id), fresh, as_node="ask_you")
     graph.invoke(None, thread(task_id), context=tools, durability="sync")
 
 

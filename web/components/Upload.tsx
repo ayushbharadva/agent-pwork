@@ -4,7 +4,7 @@ import { useId, useState, type DragEvent } from "react";
 import { upload, type Paper } from "@/lib/api";
 
 /** Choose or drop one file. It is uploaded, and the parent decides what happens next. */
-export function Upload({ label, onUploaded }: { label: string; onUploaded: (paper: Paper) => Promise<void> }) {
+export function Upload({ label, onUploaded }: { label: string; onUploaded: (paper: Paper) => Promise<unknown> }) {
   const id = useId();
   const [over, setOver] = useState(false);
   const [sending, setSending] = useState("");
