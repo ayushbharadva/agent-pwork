@@ -89,9 +89,16 @@ class FakeMailbox:
 
     def __init__(self):
         self.sent, self.answers = [], {}
+        self.crash_after_sending = False
 
     def send(self, message):
         self.sent.append(message)
+        if self.crash_after_sending:
+            self.crash_after_sending = False
+            raise SystemError("the power went off")
+
+    def has(self, message_id):
+        return any(message["Message-ID"] == message_id for message in self.sent)
 
     def replies(self, message_ids):
         return [reply for message_id, reply in self.answers.items() if message_id in message_ids]

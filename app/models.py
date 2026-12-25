@@ -111,6 +111,21 @@ class Approval(Base):
     decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class Action(Base):
+    """Something we did in the outside world. The row is saved before we do it, so a second try can find it."""
+
+    __tablename__ = "actions"
+    __table_args__ = (UniqueConstraint("approval_id", "tool"),)  # one approval allows one email
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    approval_id: Mapped[int] = mapped_column(ForeignKey("approvals.id", ondelete="CASCADE"))
+    tool: Mapped[str]
+    unique_key: Mapped[str] = mapped_column(unique=True)  # goes into the email as its id
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # empty: started, but did it work?
+
+    approval: Mapped[Approval] = relationship()
+
+
 class FollowUp(Base):
     """When to look for a reply to one sent email."""
 

@@ -1,8 +1,11 @@
 """Sending: only approved emails, to the approved address."""
 
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+
 import pytest
 
-from app.mailbox import MailError
+from app.mailbox import MailError, Reply
 from app.tool_client import SERVER, ToolError, call_tool
 from tests.conftest import TEST_URL
 from tests.test_agent import change, decide, drafted, start, reply  # noqa: F401 (drafted is a fixture)
@@ -68,9 +71,39 @@ def test_when_the_mail_server_is_down_you_can_try_again(drafted, mailbox, monkey
     assert len(mailbox.sent) == 1
 
 
+def test_a_crash_right_after_sending_does_not_send_twice(drafted, mailbox):
+    mailbox.crash_after_sending = True
+    assert decide(drafted, "approved").json()["status"] == "failed"  # sent, but we could not save that it was sent
+    assert drafted.post("/tasks/1/continue").json()["status"] == "sent"
+    assert len(mailbox.sent) == 1
+
+
+def test_the_same_tool_call_many_times_sends_one_email(drafted, call, mailbox):
+    decide(drafted, "approved")
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: call("send_email", approval_id=1), range(4)))
+    assert len(mailbox.sent) == 1
+
+
 def test_the_real_tool_server_starts_and_never_gets_the_sarvam_key(sessions, monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "secret")
     server = SERVER.model_copy(update={"env": {**SERVER.env, "DATABASE_URL": TEST_URL.render_as_string(hide_password=False)}})
     with pytest.raises(ToolError, match="no approval 1"):
         call_tool("send_email", server=server, approval_id=1)
     assert "SARVAM_API_KEY" not in SERVER.env
+
+
+def test_a_reminder_starts_when_the_email_was_sent_and_is_set_once(drafted, call):
+    decide(drafted, "approved")
+    first = call("add_reminder", approval_id=1, minutes=60)
+    sent = call("send_email", approval_id=1)  # already sent, so it only tells you when
+    assert datetime.fromisoformat(first) - datetime.fromisoformat(sent) == timedelta(hours=1)
+    assert call("add_reminder", approval_id=1, minutes=5) == first
+
+
+def test_only_answers_to_our_own_emails_are_read(drafted, call, mailbox):
+    decide(drafted, "approved")
+    answer = Reply(sender="help@insurer.example", subject="Re", text="We will fix it.")
+    mailbox.answers = {mailbox.sent[0]["Message-ID"]: answer, "<other@x.example>": answer}
+    assert call("read_replies", task_id=1) == [answer.model_dump()]
+    assert call("read_replies", task_id=2) == []

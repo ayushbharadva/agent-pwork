@@ -6,7 +6,6 @@ that another program or a website could use to send emails. It never gets the Sa
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import datetime
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -30,16 +29,15 @@ def build_server(sessions: Callable[[], Session], mailbox: Mailbox) -> MCPServer
 
     @server.tool()
     def send_email(approval_id: int) -> str:
-        """Send an approved email. It sends the approved text to the approved address, and nothing else."""
+        """Send an approved email. It sends the approved text to the approved address, once, and tells you when."""
         with database() as db:
-            actions.send_email(db, mailbox, approval_id)
-        return "sent"
+            return actions.send_email(db, mailbox, approval_id).isoformat()
 
     @server.tool()
-    def add_reminder(approval_id: int, minutes: int) -> datetime:
+    def add_reminder(approval_id: int, minutes: int) -> str:
         """Set a time to look for a reply to an approved email."""
         with database() as db:
-            return actions.add_reminder(db, approval_id, minutes)
+            return actions.add_reminder(db, approval_id, minutes).isoformat()
 
     @server.tool()
     def read_replies(task_id: int) -> list[Reply]:

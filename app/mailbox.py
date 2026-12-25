@@ -31,6 +31,12 @@ class Mailbox:
         except (OSError, smtplib.SMTPException) as error:
             raise MailError("The mail server did not take the email. Is Mailpit running?") from error
 
+    def has(self, message_id: str) -> bool:
+        """Did the mail server take this email?"""
+        name = message_id.strip("<>")
+        found = self._get("search", query=f"message-id:{name}")["messages"]
+        return any(mail["MessageID"] == name for mail in found)
+
     def replies(self, message_ids: set[str]) -> list[Reply]:
         """Emails to us that answer one of these emails. A mail program puts the id of our email in its answer."""
         found = []
