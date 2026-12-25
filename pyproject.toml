@@ -4,8 +4,14 @@ version = "0.1.0"
 description = "Reads a paper, compares it with your older one, and drafts the email"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "alembic>=1.14",
+    "fastapi>=0.115",
+    "psycopg[binary]>=3.2",
     "pydantic>=2.10",
+    "python-multipart>=0.0.12",
     "sarvamai>=0.1.52",   # Sarvam AI models
+    "sqlalchemy>=2.0.36",
+    "uvicorn>=0.32",
 ]
 
 [project.scripts]

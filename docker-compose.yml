@@ -1,0 +1,22 @@
+# Start the database:  docker compose up -d --wait
+# Stop it:             docker compose down      (your data is kept)
+services:
+  db:
+    image: pgvector/pgvector:pg18          # PostgreSQL plus vector search, which we need in Phase 4
+    container_name: agent-pwork-db
+    environment:                           # only for your own computer, so a simple password is fine
+      POSTGRES_USER: pwork
+      POSTGRES_PASSWORD: pwork
+      POSTGRES_DB: pwork
+    ports:
+      - "127.0.0.1:5433:5432"              # 5433, because job-search-api already uses 5432
+    volumes:
+      - pgdata:/var/lib/postgresql         # the data lives here, so it survives a restart
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pwork -d pwork"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:

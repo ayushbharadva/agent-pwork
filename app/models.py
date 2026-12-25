@@ -1,0 +1,51 @@
+"""The database tables, written as Python classes."""
+
+from datetime import datetime
+
+from sqlalchemy import CheckConstraint, ForeignKey, MetaData, UniqueConstraint, func
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+from sqlalchemy.types import DateTime
+
+
+class Base(DeclarativeBase):
+    # Fixed names for rules and links, so Alembic can find them later.
+    metadata = MetaData(
+        naming_convention={
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "pk": "pk_%(table_name)s",
+        }
+    )
+
+
+class Document(Base):
+    """One uploaded paper."""
+
+    __tablename__ = "documents"
+    __table_args__ = (CheckConstraint("status IN ('uploaded', 'read')", name="status"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str]  # the name you gave it, only for showing
+    stored_name: Mapped[str] = mapped_column(unique=True)  # the safe name on our disk
+    status: Mapped[str] = mapped_column(default="uploaded")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    fields: Mapped[list["DocumentField"]] = relationship(
+        order_by="DocumentField.id", cascade="all, delete-orphan"
+    )
+
+
+class DocumentField(Base):
+    """One fact read from a paper, such as the premium."""
+
+    __tablename__ = "document_fields"
+    __table_args__ = (UniqueConstraint("document_id", "name"),)  # a paper has only one premium
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    name: Mapped[str]
+    value: Mapped[str | None]  # empty means "not found in the paper"
+    confidence: Mapped[float]
+    page: Mapped[int | None]
+    confirmed: Mapped[bool] = mapped_column(default=False)  # True after you checked it
