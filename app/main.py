@@ -15,6 +15,7 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy.orm import Session
 
 from app import storage
+from app.answerer import answer_question
 from app.chunker import split, title_of
 from app.checker import fields_to_confirm, invalid_fields
 from app.comparer import compare
@@ -40,7 +41,7 @@ def current_user() -> int:
 
 Owner = Annotated[int, Depends(current_user)]
 
-# Everything that can go wrong while we talk to Sarvam. DraftError is a RuntimeError.
+# Everything that can go wrong while we talk to Sarvam. DraftError and AnswerError are RuntimeErrors.
 SARVAM_ERRORS = (ApiError, httpx.HTTPError, RuntimeError, TimeoutError)
 
 
@@ -91,6 +92,11 @@ class Source(BaseModel):
     filename: str
     page: int
     text: str
+
+
+class AnswerOut(BaseModel):
+    answer: str
+    sources: list[Source]  # empty when the answer was not found
 
 
 @app.post("/documents", status_code=201)
@@ -198,6 +204,17 @@ def compare_documents(request: CompareIn, db: Database, owner: Owner, sarvam: Sa
 def search_papers(request: QuestionIn, db: Database, owner: Owner, embed: Embedder) -> list[Source]:
     """Find the pieces of your papers that fit the question best."""
     return [to_source(chunk) for chunk in find_chunks(db, owner, request.question, embed)]
+
+
+@app.post("/ask")
+def ask(request: QuestionIn, db: Database, owner: Owner, sarvam: Sarvam, embed: Embedder) -> AnswerOut:
+    """Ask a question about your papers. The answer comes with the pages that prove it."""
+    chunks = find_chunks(db, owner, request.question, embed)
+    try:
+        answer, sources = answer_question(sarvam, request.question, chunks)
+    except SARVAM_ERRORS as error:
+        raise sarvam_failed("answer the question", error) from error
+    return AnswerOut(answer=answer, sources=[to_source(chunk) for chunk in sources])
 
 
 def find_chunks(db: Session, owner: int, question: str, embed: Embed) -> list[Chunk]:

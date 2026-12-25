@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from app.comparer import Changes
-from app.drafter import DraftError, draft_email, numbers_in
+from app.drafter import DraftError, draft_email
+from app.llm import numbers_in
 
 CHANGES = Changes(
     insurer="Suraksha Motor Insurance",

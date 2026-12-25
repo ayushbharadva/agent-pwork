@@ -34,8 +34,8 @@ class FakeSarvam:
 
     def __init__(self):
         self.doc_ai = self.chat = self
-        self.confidence, self.status, self.email = 0.99, "completed", MOTOR_EMAIL
-        self.papers_read = self.texts_read = self.emails_written = 0
+        self.confidence, self.status, self.reply = 0.99, "completed", MOTOR_EMAIL
+        self.papers_read = self.texts_read = self.texts_written = 0
         self.parse_status = "completed"
 
     def extract(self, file, **_):
@@ -61,8 +61,8 @@ class FakeSarvam:
         return SimpleNamespace(result=self.facts, annotations=notes)
 
     def completions_v2(self, **_):
-        self.emails_written += 1
-        message = SimpleNamespace(content=json.dumps(self.email))
+        self.texts_written += 1
+        message = SimpleNamespace(content=json.dumps(self.reply))
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
 
 
@@ -255,7 +255,7 @@ def test_nothing_changed_means_no_email_and_no_ai_call(api, sarvam):
         "new_document_id": upload_and_read(api, "home_new.pdf"),
     }
     assert api.post("/compare", json=pair).json() == {"changes": [], "email": None}
-    assert sarvam.emails_written == 0
+    assert sarvam.texts_written == 0
 
 
 def test_two_different_policies_are_refused(api):
@@ -267,7 +267,7 @@ def test_two_different_policies_are_refused(api):
 
 
 def test_an_unsafe_draft_is_never_returned(api, sarvam):
-    sarvam.email = {**MOTOR_EMAIL, "body": "Please pay me ₹5,000."}
+    sarvam.reply = {**MOTOR_EMAIL, "body": "Please pay me ₹5,000."}
     pair = {
         "old_document_id": upload_and_read(api, "motor_old.pdf"),
         "new_document_id": upload_and_read(api, "motor_new.pdf"),
@@ -314,6 +314,19 @@ def test_search_never_shows_papers_of_another_user(api, monkeypatch):
     assert search(api, "Suraksha Motor Insurance MH-4471") == []
     upload_and_read(api, "home_old.pdf")
     assert search(api, "Suraksha Motor Insurance MH-4471") == ["home_old.pdf"]
+
+
+def test_ask_returns_the_answer_with_its_page(api, sarvam):
+    upload_and_read(api, "motor_old.pdf")
+    sarvam.reply = {"found": True, "answer": "Your premium was 7800.", "sources": [1]}
+    result = api.post("/ask", json={"question": "What did I pay for MH-4471?"}).json()
+    assert result["answer"] == "Your premium was 7800."
+    assert [(source["filename"], source["page"]) for source in result["sources"]] == [("motor_old.pdf", 1)]
+
+
+def test_ask_without_papers_says_not_found(api, sarvam):
+    assert api.post("/ask", json={"question": "Anything?"}).json()["sources"] == []
+    assert sarvam.texts_written == 0
 
 
 # Missing or not ready

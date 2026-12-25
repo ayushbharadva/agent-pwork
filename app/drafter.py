@@ -6,8 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sarvamai import SarvamAI
 
 from app.comparer import Changes, rupees
+from app.llm import ask_model, numbers_in
 
-MODEL = "sarvam-105b"
 RULES = """You write short, polite emails for a customer to their insurance company.
 Rules:
 - Use only the facts you are given. Do not add any other fact, number, date or reason.
@@ -38,9 +38,7 @@ def draft_email(client: SarvamAI, changes: Changes, name: str | None = None) -> 
     for _ in range(2):  # one try, and one more with the problems explained
         # Start fresh each time. When the AI sees its own bad draft, it tends to repeat it.
         note = f"\n\nYour last draft was refused: {'; '.join(problems)}." if problems else ""
-        reply = ask_model(
-            client, [{"role": "system", "content": RULES}, {"role": "user", "content": request + note}]
-        )
+        reply = ask_model(client, RULES, request + note, Email)
         try:
             draft = Email.model_validate_json(reply)
         except ValidationError:
@@ -61,19 +59,6 @@ def questions(changes: Changes) -> list[str]:
     if changes.new_discount < changes.old_discount:
         asks.append("Why did the discount change? If it is a mistake, please correct the premium.")
     return asks
-
-
-def ask_model(client: SarvamAI, messages: list[dict]) -> str:
-    response = client.chat.completions_v2(
-        model=MODEL,
-        messages=messages,
-        response_format={
-            "type": "json_schema",
-            "json_schema": {"name": "email", "strict": True, "schema": Email.model_json_schema()},
-        },
-        max_tokens=2000,
-    )
-    return response.choices[0].message.content or ""
 
 
 def remove_greeting(body: str) -> str:
@@ -108,11 +93,6 @@ def find_missing(draft: Email, changes: Changes) -> list[str]:
         needed.append("discount")
     body = draft.body.lower().replace(",", "")
     return [f"the body must mention {item}" for item in needed if item.lower().replace(",", "").lstrip("₹") not in body]
-
-
-def numbers_in(text: str) -> set[str]:
-    """Every number, without commas: '₹9,200 (17.9%)' gives {'9200', '17.9'}."""
-    return {number.replace(",", "") for number in re.findall(r"\d+(?:,\d+)*(?:\.\d+)?", text)}
 
 
 def add_greeting(draft: Email, changes: Changes, name: str | None) -> Email:
