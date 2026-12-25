@@ -35,7 +35,11 @@ def test_one_run_goes_from_paper_to_draft(api):
     assert start(api).status_code == 200
     task = reply(api, "no").json()
     assert (task["status"], task["new_document_id"], task["old_document_id"]) == ("waiting_for_approval", 2, 1)
-    assert task["changes"][0].startswith("Premium went up by ₹1,400")
+    premium, discount = task["changes"]
+    assert premium["text"].startswith("Premium went up by ₹1,400")
+    assert premium["old"] == {"document_id": 1, "filename": "motor_old.pdf", "page": 1, "value": "₹7,800"}
+    assert premium["new"] == {"document_id": 2, "filename": "motor_new.pdf", "page": 1, "value": "₹9,200"}
+    assert (discount["old"]["value"], discount["new"]["value"]) == ("20%", "0%")
     assert task["draft"]["body"].endswith("Regards,\nR. Mehta")
     assert api.get("/tasks/1").json() == task
 

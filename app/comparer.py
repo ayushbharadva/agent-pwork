@@ -34,18 +34,24 @@ class Changes(BaseModel):
 
     def lines(self) -> list[str]:
         """The changes in simple sentences. The email is written from these."""
-        lines = []
+        return list(self.by_field().values())
+
+    def by_field(self) -> dict[str, str]:
+        """The same sentences, each with the name of the field it is about."""
+        lines = {}
         if self.premium_change:
             direction = "up" if self.premium_change > 0 else "down"
-            lines.append(
+            lines["premium"] = (
                 f"Premium went {direction} by {rupees(abs(self.premium_change))} "
                 f"({percent(abs(self.premium_change_percent))}): "
                 f"from {rupees(self.old_premium)} to {rupees(self.new_premium)}"
             )
         if self.discount_removed:
-            lines.append(f"Discount is missing: it was {percent(self.old_discount)}, now it is not applied")
+            old = percent(self.old_discount)
+            lines["discount_percent"] = f"Discount is missing: it was {old}, now it is not applied"
         elif self.new_discount != self.old_discount:
-            lines.append(f"Discount changed: from {percent(self.old_discount)} to {percent(self.new_discount)}")
+            old, new = percent(self.old_discount), percent(self.new_discount)
+            lines["discount_percent"] = f"Discount changed: from {old} to {new}"
         return lines
 
 

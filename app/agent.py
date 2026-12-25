@@ -60,7 +60,7 @@ class State(TypedDict, total=False):
     chosen_id: int | None  # last year's paper, when you told us which one
     question: Question | None
     made_claim: bool | None  # last year. Empty when it does not matter
-    changes: list[str]
+    changes: dict[str, str]  # field name: what changed, in one sentence
     draft: dict[str, str] | None
     draft_version: int  # goes up with every change of the text
     decision: str | None  # "approved" or "rejected"
@@ -129,7 +129,7 @@ def plan(state: State, runtime: Runtime[Tools]) -> State:
         except ValueError as error:  # you chose a paper of another policy
             return {"question": which_old_paper(db, new, f"{error}. ")}
 
-    lines = changes.lines()
+    lines = changes.by_field()
     if not changes.worth_asking:
         return {"changes": lines, "outcome": "nothing_to_do", "note": "Nothing got worse, so no email is needed"}
     if changes.new_discount < changes.old_discount and state.get("made_claim") is None:

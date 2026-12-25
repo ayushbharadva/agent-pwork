@@ -18,7 +18,7 @@ export type Task = {
   note: string | null;
   new_document_id: number;
   old_document_id: number | null;
-  changes: string[];
+  changes: Change[];
   question: Question | null;
   draft: { subject: string; body: string } | null;
   draft_version: number | null;
@@ -31,6 +31,10 @@ export type Question = {
   document_id: number | null;
   field: string | null;
 };
+
+export type Proof = { document_id: number; filename: string; page: number | null; value: string };
+
+export type Change = { field: string; text: string; old: Proof; new: Proof };
 
 export type TaskRow = Pick<Task, "id" | "filename" | "status">;
 

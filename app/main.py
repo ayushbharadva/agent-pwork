@@ -7,6 +7,7 @@ Then open http://127.0.0.1:8000/docs
 import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from typing import Annotated, Literal
 
 import httpx
@@ -21,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app import agent, config, pages, papers, storage
 from app.answerer import answer_question
-from app.comparer import compare
+from app.comparer import compare, percent, rupees
 from app.db import get_db, get_sessions
 from app.drafter import Email, draft_email
 from app.embedder import Embed, as_question, get_embedder
@@ -96,6 +97,22 @@ class QuestionOut(BaseModel):
     field: str | None = None
 
 
+class Proof(BaseModel):
+    """Where a value was read."""
+
+    document_id: int
+    filename: str
+    page: int | None
+    value: str
+
+
+class ChangeOut(BaseModel):
+    field: str
+    text: str
+    old: Proof
+    new: Proof
+
+
 class TaskOut(BaseModel):
     id: int
     filename: str
@@ -104,7 +121,7 @@ class TaskOut(BaseModel):
     note: str | None  # why it ended
     new_document_id: int
     old_document_id: int | None
-    changes: list[str]
+    changes: list[ChangeOut]
     question: QuestionOut | None  # answer it with POST /tasks/{id}/answer
     draft: Email | None
     draft_version: int | None
@@ -296,7 +313,7 @@ def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph) -> Tas
         task = Task(user_id=owner, document_id=request.document_id, your_name=request.your_name)
         db.add(task)
     db.commit()
-    return show_task(task, graph)
+    return show_task(db, task, graph)
 
 
 @app.get("/tasks")
@@ -311,7 +328,7 @@ def list_tasks(db: Database, owner: Owner, graph: Graph) -> list[TaskRow]:
 @app.get("/tasks/{task_id}")
 def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
     """See how far the agent is."""
-    return show_task(find_task(db, owner, task_id), graph)
+    return show_task(db, find_task(db, owner, task_id), graph)
 
 
 @app.post("/tasks/{task_id}/continue")
@@ -362,7 +379,7 @@ def run(db: Session, owner: int, task_id: int, graph: CompiledStateGraph, step: 
         step(task)
     except SARVAM_ERRORS as error:
         raise sarvam_failed(f"finish task {task.id}. Your progress is saved", error) from error
-    return show_task(task, graph)
+    return show_task(db, task, graph)
 
 
 def find_task(db: Session, owner: int, task_id: int, lock: bool = False) -> Task:
@@ -373,7 +390,24 @@ def find_task(db: Session, owner: int, task_id: int, lock: bool = False) -> Task
     return task
 
 
-def show_task(task: Task, graph: CompiledStateGraph) -> TaskOut:
+def show_changes(db: Session, task: Task, state: agent.State) -> list[ChangeOut]:
+    """Every change with the two pages that prove it."""
+    if not state.get("changes"):
+        return []
+
+    def proof(document_id: int, name: str) -> Proof:
+        paper = papers.find(db, task.user_id, document_id)
+        field = next(field for field in paper.fields if field.name == name)
+        value = rupees(Decimal(field.value.replace(",", ""))) if name == "premium" else percent(Decimal(field.value))
+        return Proof(document_id=paper.id, filename=paper.filename, page=field.page, value=value)
+
+    return [
+        ChangeOut(field=name, text=text, old=proof(state["old_id"], name), new=proof(state["new_id"], name))
+        for name, text in state["changes"].items()
+    ]
+
+
+def show_task(db: Session, task: Task, graph: CompiledStateGraph) -> TaskOut:
     state, status = agent.saved_state(graph, task.id), agent.status(graph, task.id)
     return TaskOut(
         id=task.id,
@@ -383,7 +417,7 @@ def show_task(task: Task, graph: CompiledStateGraph) -> TaskOut:
         note=state.get("note"),
         new_document_id=task.document_id,
         old_document_id=state.get("old_id"),
-        changes=state.get("changes", []),
+        changes=show_changes(db, task, state),
         question=agent.waiting_for(graph, task.id) if status == "waiting_for_answer" else None,
         draft=state.get("draft"),
         draft_version=state.get("draft_version"),

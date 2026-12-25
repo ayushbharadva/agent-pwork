@@ -113,3 +113,19 @@ form > button.go { margin-top: 18px; }
 nav a, .letters a { color: var(--ink); }
 @media (max-width: 760px) { .side { grid-template-columns: minmax(0, 1fr); } .side .paper { order: 2; } }
 .working:empty { min-height: 0; margin: 0; }
+.now .in { display: grid; gap: clamp(24px, 3vw, 36px); }
+.changes article {
+  display: grid; grid-template-columns: 7em repeat(2, minmax(0, 11em)) minmax(0, 1fr); gap: 10px 24px; align-items: center;
+  padding: 14px 0; border-bottom: 1px solid var(--line);
+}
+.changes h2 + article { margin-top: 10px; border-top: 1.5px solid var(--line); }
+.proof { display: grid; padding: 8px 14px; text-align: left; line-height: 1.35; font-weight: 400; background: var(--sky); }
+.proof b { font-size: 22px; }
+.proof span { font-size: 14px; color: var(--dim); }
+.proof u { font-size: 14px; color: var(--blue); overflow-wrap: anywhere; }
+.draft .mail { margin: 14px 16px 16px 0; padding: 22px 26px; background: #fff; color: #141a3c; border: 1px solid var(--line); box-shadow: 8px 8px 0 #ffe97a, 16px 16px 0 #ffb9c8; overflow-wrap: anywhere; }
+.subject { padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px solid #141a3c; font-weight: 700; }
+@media (max-width: 760px) {
+  .changes article { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .changes h3, .changes article p { grid-column: 1 / -1; }
+}
