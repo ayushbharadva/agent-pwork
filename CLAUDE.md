@@ -1,0 +1,38 @@
+# agent-pwork
+
+Reads an old policy and its renewal, finds what changed, and drafts an email to the insurer.
+Plan, phases and progress: `PLAN.md`.
+
+## Always keep `explain/` up to date
+`explain/` holds Ayush's private notes on how the project works. It is in `.gitignore`: never commit it.
+
+**Every time you change the project, update `explain/` in the same turn, before you finish.**
+- Update the note for the part you changed: the flow, which part talks to which, and the reason for the choice.
+- Add an entry at the top of `explain/changes.md`: what changed, why, and what we learned.
+- For a new part, add a new numbered note and list it in `explain/README.md`. Update "Where we are" there too.
+- Remove anything that is no longer true. If the folder is missing, create it again from the code.
+
+How to write these notes:
+- Only the important information, in simple and clear words. No jargon. If a technical word is needed, explain it in one line.
+- Show flows as plain text diagrams, and use one concrete example (the motor policy MH-4471).
+- Use short code snippets from the real code where they help.
+- Link to a good page for each topic worth learning. Open the link first to check that it works.
+
+## How we work
+- Go step by step through `PLAN.md`. Do only the steps asked for, then stop.
+- For each step: build it, run it, commit and push, and tick the phase in `PLAN.md` when it is done.
+- Python does the maths and the checks. AI only reads papers and writes text.
+- Nothing is ever sent without Ayush's approval.
+
+## Secrets
+- The Sarvam key is in `.env`. Never read, print or commit it. Run with `uv run --env-file .env ...`.
+- All sample papers are made up. Never add real papers.
+
+## Commands
+- `uv run pytest`: all tests, free
+- `uv run --env-file .env check samples/motor_old.pdf samples/motor_new.pdf`: the full flow, about ₹2
+- `uv run --env-file .env python -m scripts.score_reading`: reading score, about ₹6
+
+## Gotchas
+- Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
+- Sarvam 105B allows 60 requests a minute.

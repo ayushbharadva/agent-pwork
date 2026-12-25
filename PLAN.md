@@ -1,4 +1,4 @@
-# AI Paperwork Agent: project plan
+# agent-pwork (AI Paperwork Agent): project plan
 
 Upload a paper and say "handle this". The agent reads it, finds your older paper, compares the two, writes the email, and sends it only after you approve.
 
