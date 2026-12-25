@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sarvamai import SarvamAI
 
 from app import monitor
+from app.sarvam import PATIENT
 
 MODEL = "sarvam-105b"
 
@@ -29,7 +30,7 @@ def ask_model_to_think(client: SarvamAI, rules: str, request: str) -> str:
 def _chat(client: SarvamAI, rules: str, request: str, **options) -> str:
     messages = [{"role": "system", "content": rules}, {"role": "user", "content": request}]
     with monitor.call("write text", "generation", model=MODEL, input=messages) as record:
-        response = client.chat.completions_v2(model=MODEL, messages=messages, **options)
+        response = client.chat.completions_v2(model=MODEL, messages=messages, request_options=PATIENT, **options)
         text = response.choices[0].message.content or ""
         record.update(output=text, **monitor.cost(MODEL, getattr(response, "usage", None)))
     return text

@@ -64,6 +64,7 @@ def test_without_a_name_there_is_still_no_blank():
         (BLANK, "blank"),
         ({**GOOD, "body": "Dear Sir please explain the change."}, "greeting"),
         ({**GOOD, "body": "Please explain the change. Kind regards"}, "sign-off"),
+        ({**GOOD, "body": GOOD["body"] + " Best,"}, "sign-off"),  # happened in testing
         ({**GOOD, "body": "I made no claim. Please explain the change."}, "claim"),
         ({**GOOD, "body": GOOD["body"].replace("from ₹7,800 to ₹9,200", "from ₹9,200 to ₹7,800")}, "wrong way around"),
         ({**GOOD, "body": "Dear Sir/Madam,"}, "must mention MH-4471"),  # happened in testing

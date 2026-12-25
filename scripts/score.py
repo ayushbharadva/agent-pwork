@@ -1,6 +1,6 @@
 """All scores in one table: reading, search, answers, drafts and safety.
 
-Run: uv run --env-file .env python -m scripts.score            (about Rs. 2, one minute)
+Run: uv run --env-file .env python -m scripts.score            (about Rs. 1, half a minute)
      uv run --env-file .env python -m scripts.score --details  (also shows every paper and question)
 """
 

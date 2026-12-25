@@ -145,14 +145,16 @@ sequenceDiagram
 | Jobs | Redis, Celery | Queue and timer | Slow work runs in the background | Phase 7 |
 | Actions | MCP | Email and reminder tools | A standard way for agents to call tools | Phase 7 |
 | Test inbox | Mailpit | Catches every email locally | A bug can never email a real company | Phase 7 |
-| Monitoring | Langfuse | Shows each prompt, answer and cost | You can see why an answer was wrong | Phase 8 |
-| Going live | Docker, GitHub Actions, AWS | Package, test, release | Common in job descriptions | Phase 9 |
+| Monitoring | Langfuse, on your own computer | Shows each prompt, answer and cost | You can see why an answer was wrong. The papers stay private | Phase 8 |
+| Automatic checks | GitHub Actions | Runs all tests on every push | Nobody can forget to run them | Phase 8 |
+| Going live | Docker, AWS | Package and release | Common in job descriptions | Phase 9 |
 
 **Sarvam prices, checked in December 2026, without GST**
 
 | Model | Price |
 |---|---|
-| Document AI (basic) | ₹1 per page |
+| Document AI, five fields (basic) | ₹1 per page |
+| Document AI, all the text | ₹0.50 per page |
 | Sarvam 105B | ₹10 in and ₹25 out per 1M tokens (introductory, until the end of 2026) |
 | Prism | ₹4 per 1M tokens |
 | EmbeddingGemma 2 | ₹2 per 1M tokens |
@@ -421,6 +423,6 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [x] **Phase 5: Agent with approval** (5.1, 5.2, 5.3, 5.4): the trick letter is blocked, and a task continues after the server is killed
 - [x] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4): Milestone 2 reached
 - [x] **Phase 7: Send and follow up** (7.1, 7.2, 7.3, 7.4): after a crash right after sending, there is still one email
-- [ ] **Phase 8: Test and measure** (8.1, 8.2, 8.3, 8.4)
+- [x] **Phase 8: Test and measure** (8.1, 8.2, 8.3, 8.4): all targets reached on 40 papers. Fields 99%, right paper in the top 5 98%, answers 18 of 18, sent without approval 0
 - [ ] **Phase 9: Go live** (9.1, 9.2, 9.3, 9.4)
 - [ ] **Phase 10: Extras** (10.1, 10.2, 10.3)

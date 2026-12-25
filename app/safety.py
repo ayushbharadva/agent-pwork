@@ -10,6 +10,7 @@ from contextvars import copy_context
 from sarvamai import SarvamAI
 
 from app import monitor
+from app.sarvam import PATIENT
 
 MODEL = "sarvam-prism"
 
@@ -34,7 +35,9 @@ def unsafe_score(client: SarvamAI, texts: list[str]) -> float:
 
     def score(text: str) -> float:
         with monitor.call("look for tricks", "generation", model=MODEL, input=text) as record:
-            answer = client.decisions.create(model=MODEL, state=text, questions={"unsafe": QUESTION})
+            answer = client.decisions.create(
+                model=MODEL, state=text, questions={"unsafe": QUESTION}, request_options=PATIENT
+            )
             number = answer.answers["unsafe"].noul
             record.update(output=number, **monitor.cost(MODEL, getattr(answer, "usage", None)))
         return number

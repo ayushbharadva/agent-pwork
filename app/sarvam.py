@@ -5,6 +5,9 @@ from functools import lru_cache
 
 from sarvamai import SarvamAI
 
+# Sarvam allows a number of requests per minute. When we are too fast, wait and try again up to 5 times.
+PATIENT = {"max_retries": 5}
+
 
 def get_api_key() -> str:
     key = os.environ.get("SARVAM_API_KEY")

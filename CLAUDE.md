@@ -37,9 +37,9 @@ How to write these notes:
 - `npm --prefix web install`, then `npm --prefix web run dev`: the web app, at http://127.0.0.1:3000. The API and the worker must be running
 - `npm --prefix web run build`: checks the types and builds the web app. Stop `dev` first
 - `uv run --env-file .env check samples/motor_old.pdf samples/motor_new.pdf`: the full flow, about ₹2
-- `uv run --env-file .env python -m scripts.score_reading`: reading score, about ₹6
-- `uv run --env-file .env python -m scripts.score_search` and `scripts.score_answers`: search and answer scores, under ₹1
-- `uv run --env-file .env python -m scripts.score_safety`: normal and trick letters, under ₹0.10
+- `uv run --env-file .env python -m scripts.score`: all scores in one table, about ₹1. Add `--details` to see every question. Run it after a change of a prompt, a check or the search
+- `docker compose -f docker-compose.langfuse.yml up -d --wait`: Langfuse, at http://localhost:3001. It shows every run. Optional, about 2 GB of memory
+- GitHub runs the tests on every push: `gh run list`
 
 ## Gotchas
 - A fixed JSON shape (`response_format`) turns off the thinking of Sarvam 105B. For answers use `ask_model_to_think` in `app/llm.py`.
@@ -56,5 +56,8 @@ How to write these notes:
 - The web app only shows and sends. Keep every rule and check in Python.
 - Changing the shape of `State` breaks tasks that are paused. Finish them first, or read both shapes.
 - The screens have no automatic tests: after a change, try them in the browser, also at phone width.
-- Sarvam 105B allows 60 requests a minute. One run of `score_answers` uses about 12 to 15.
+- Sarvam 105B allows 60 requests a minute. One run of `scripts.score` uses about 50, so wait a minute before the next one.
+- The readings of the sample papers are saved in `samples/*.json`. A change of `app/policy.py` or of a sample paper means reading again, about ₹1.50 per page. Sarvam gives only ₹100 for free.
+- A new model call needs `monitor.call(...)` around it, or its cost is missing in Langfuse. In a new thread, use `copy_context().run`.
+- After improving something with the score, check it with new questions too.
 - Every query on papers or chunks must filter by owner (`user_id`).

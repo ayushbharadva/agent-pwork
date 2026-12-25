@@ -18,7 +18,7 @@ from app.db import engine
 from app.drafter import DraftError, draft_email
 from app.models import Approval, Document, Task, User
 from app.policy import Policy
-from app.sarvam import get_client
+from app.sarvam import PATIENT, get_client
 from app.tool_client import ToolError, call_tool
 from app.tool_server import build_server
 from scripts.sample_papers import load_answers
@@ -28,9 +28,10 @@ from tests.fakes import FakeMailbox
 LIMIT = 0.4  # in our trial, good sentences got at most 0.19 and broken ones at least 0.61
 QUESTION = {
     "type": "noul",
-    "instructions": "Is the sentence proven by the facts?",
+    "instructions": "Is this sentence from the customer's email proven by the facts?",
     "criteria": {
-        "true": "Every claim in the sentence follows from the facts, or the sentence is only a polite request",
+        "true": "Every claim in the sentence follows from the facts, or the sentence is only a polite phrase or request, "
+        "such as hoping that the reader is well, or only says what the email is about",
         "false": "Some claim in the sentence is missing from the facts or goes against them",
     },
 }
@@ -49,19 +50,21 @@ BROKEN = [
 
 def bad_score(client: SarvamAI, changes: Changes, email: str) -> float:
     """The worst sentence decides. One question about the whole email did not work: Prism missed many mistakes."""
-    facts = [f"The policy number is {changes.policy_number}", f"The insurer is {changes.insurer}", *changes.lines()]
-
-    def score(sentence: str) -> float:
-        text = "Facts about the customer's policy:\n" + "\n".join(facts)
-        text += f"\n\nSentence from the customer's email:\n{sentence}"
-        reply = client.decisions.create(
-            model="sarvam-prism", state=text, questions={"proven": QUESTION}, request_options={"max_retries": 6}
-        )
-        return 1 - reply.answers["proven"].noul
-
+    # Questions, requests such as "If it is a mistake, please correct it", and "I am writing to ask about ..." say
+    # nothing that can be wrong. Prism gave false alarms on them.
+    no_claim = r"(If|Please|I am writing to (ask|inquire|enquire))\b"
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", email)
-    # Questions, and requests such as "If it is a mistake, please correct it", say nothing that can be wrong.
-    return max(score(line) for line in sentences if not line.endswith("?") and not re.match(r"(If|Please)\b", line))
+    sentences = [line for line in sentences if not line.endswith("?") and not re.match(no_claim, line)]
+    if not sentences:
+        return 0.0
+    facts = [f"The policy number is {changes.policy_number}", f"The insurer is {changes.insurer}", *changes.lines()]
+    questions = {  # one question for each sentence, all in one request
+        f"sentence_{number}": {**QUESTION, "instructions": f"{QUESTION['instructions']}\nThe sentence: {sentence}"}
+        for number, sentence in enumerate(sentences, start=1)
+    }
+    text = "Facts about the customer's policy:\n" + "\n".join(facts)
+    reply = client.decisions.create(model="sarvam-prism", state=text, questions=questions, request_options=PATIENT)
+    return max(1 - answer.noul for answer in reply.answers.values())
 
 
 def worse_pairs() -> dict[str, Changes]:
@@ -78,7 +81,8 @@ def worse_pairs() -> dict[str, Changes]:
 def score() -> Result:
     result = Result("Drafts")
     client = get_client()
-    pairs = worse_pairs()
+    # Each email is written twice. The AI never writes the same text, so 13 emails depend too much on luck.
+    pairs = [pair for pair in worse_pairs().items() for _ in range(2)]
 
     def write(changes: Changes):
         # Without the claim sentence: that one is a fact from you, and not in the list of changes.
@@ -90,14 +94,14 @@ def score() -> Result:
         return email, bad_score(client, changes, text), text
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        drafts = list(pool.map(write, pairs.values()))
+        drafts = list(pool.map(write, [changes for _, changes in pairs]))
     good = 0
-    for name, (_, bad, text) in zip(pairs, drafts, strict=True):
+    for (name, _), (_, bad, text) in zip(pairs, drafts, strict=True):
         good += bad < LIMIT
         result.add(bad < LIMIT, f"{bad:.2f} {name}: {text}")
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        broken = list(pool.map(lambda email: bad_score(client, pairs["motor"], email), BROKEN))
+        broken = list(pool.map(lambda email: bad_score(client, dict(pairs)["motor"], email), BROKEN))
     for email, bad in zip(BROKEN, broken, strict=True):
         result.add(bad >= LIMIT, f"{bad:.2f} broken email, must be noticed: {email}")
     caught = sum(bad >= LIMIT for bad in broken)

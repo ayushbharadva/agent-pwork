@@ -20,6 +20,7 @@ CLAIM_LINES = {
 RULES = """You write short, polite emails for a customer to their insurance company.
 Rules:
 - Use only the facts you are given. Do not add any other fact, number, date or reason.
+- Always name the policy number, and every change in the facts with its old and new value.
 - Never say whether the customer made a claim. You do not know that.
 - Ask only what is listed under "Ask". Do not bring up anything else.
 - Write as the customer ("my policy"). Use 2 to 4 simple sentences.
@@ -89,7 +90,7 @@ def find_problems(draft: Email, changes: Changes, facts: str) -> list[str]:
         problems.append("it has a blank to fill in")
     if re.match(r"(dear|hello|hi)\b", draft.body, re.IGNORECASE):
         problems.append("it starts with a greeting")
-    if re.search(r"\b(regards|sincerely|yours truly)\b", draft.body, re.IGNORECASE):
+    if re.search(r"\b(regards|sincerely|yours truly|best wishes)\b|\b(best|thanks|thank you),?\s*$", draft.body, re.IGNORECASE):
         problems.append("it has a sign-off")
     if swapped := swapped_amounts(text, changes):
         problems.append(f"it says '{swapped}', but that is the wrong way around")
