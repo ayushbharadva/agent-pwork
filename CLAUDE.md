@@ -35,9 +35,13 @@ How to write these notes:
 - `uv run --env-file .env check samples/motor_old.pdf samples/motor_new.pdf`: the full flow, about ₹2
 - `uv run --env-file .env python -m scripts.score_reading`: reading score, about ₹6
 - `uv run --env-file .env python -m scripts.score_search` and `scripts.score_answers`: search and answer scores, under ₹1
+- `uv run --env-file .env python -m scripts.score_safety`: normal and trick letters, under ₹0.10
 
 ## Gotchas
 - A fixed JSON shape (`response_format`) turns off the thinking of Sarvam 105B. For answers use `ask_model_to_think` in `app/llm.py`.
+- The agent (`app/agent.py`): keep only simple values in `State`. After a pause, a step runs again from its first line, so do nothing above `interrupt(...)` that must happen once.
+- Never use a paper that is not `safe`. An approval counts only for the exact draft version.
+- LangGraph makes its own tables in the `agent` schema. Alembic does not touch them.
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
 - The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.

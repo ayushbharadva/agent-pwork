@@ -141,7 +141,7 @@ sequenceDiagram
 | API | FastAPI | Connects the web app to the backend | You already know it from `job-search-api` | Phase 3 |
 | Database | PostgreSQL, SQLAlchemy, Alembic | Stores all data | Same setup as `job-search-api` | Phase 3 |
 | Search | EmbeddingGemma 2, pgvector | Finds the right old paper | No separate vector database needed | Phase 4 |
-| Agent | LangGraph, `langchain-sarvam` | Runs steps, pauses, continues | Saved state and a real pause for approval | Phase 5 |
+| Agent | LangGraph | Runs steps, pauses, continues | Saved state and a real pause for approval | Phase 5 |
 | Safety | Sarvam Prism | Answers yes or no with a probability | Code can apply a limit to a number | Phase 5 |
 | Web app | Next.js, TypeScript | The screens | You know React | Phase 6 |
 | Jobs | Redis, Celery | Queue and timer | Slow work runs in the background | Phase 7 |
@@ -163,7 +163,7 @@ sequenceDiagram
 
 ## 4. Inside the agent
 
-The agent is a graph: boxes are steps and arrows are rules. The model chooses only between the allowed arrows, so it cannot run freely.
+The agent is a graph: boxes are steps and arrows are rules. Python rules choose the next step, so the AI cannot run freely or skip your approval. After your answer it starts again at Read, because the answer can be a new paper. Finished work is free.
 
 ```mermaid
 stateDiagram-v2
@@ -173,7 +173,7 @@ stateDiagram-v2
     SafetyCheck --> Blocked: unsafe
     Search --> Plan
     Plan --> AskYou: a fact is missing
-    AskYou --> Plan: you answer
+    AskYou --> Read: you answer
     Plan --> Prepare: enough facts
     Prepare --> Approval
     Approval --> Prepare: edit
@@ -198,8 +198,7 @@ erDiagram
     users ||--o{ tasks : starts
     documents ||--o{ document_fields : has
     documents ||--o{ chunks : "is split into"
-    tasks ||--o{ task_documents : uses
-    documents ||--o{ task_documents : "used by"
+    documents ||--o{ tasks : "handled by"
     tasks ||--o{ approvals : needs
     approvals ||--o{ actions : allows
     tasks ||--o{ follow_ups : schedules
@@ -227,12 +226,14 @@ erDiagram
     tasks {
         int id
         int user_id
-        string goal
-        string status
+        int document_id
+        string your_name
     }
     approvals {
         int task_id
         int draft_version
+        string subject
+        string body
         string decision
         datetime decided_at
     }
@@ -418,7 +419,7 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [x] **Phase 2: Compare and draft** (2.1, 2.2, 2.3): Milestone 1 reached
 - [x] **Phase 3: API and database** (3.1, 3.2, 3.3, 3.4)
 - [x] **Phase 4: Search old papers** (4.1, 4.2, 4.3, 4.4): right paper first for 11 of 12 questions, right answers for 12 of 12
-- [ ] **Phase 5: Agent with approval** (5.1, 5.2, 5.3, 5.4)
+- [x] **Phase 5: Agent with approval** (5.1, 5.2, 5.3, 5.4): the trick letter is blocked, and a task continues after the server is killed
 - [ ] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4)
 - [ ] **Phase 7: Send and follow up** (7.1, 7.2, 7.3, 7.4)
 - [ ] **Phase 8: Test and measure** (8.1, 8.2, 8.3, 8.4)
