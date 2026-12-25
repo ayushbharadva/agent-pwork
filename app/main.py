@@ -9,7 +9,7 @@ from typing import Annotated
 
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sarvamai import SarvamAI
 from sarvamai.core.api_error import ApiError
 from sqlalchemy.orm import Session
@@ -20,11 +20,12 @@ from app.checker import fields_to_confirm, invalid_fields
 from app.comparer import compare
 from app.db import get_db
 from app.drafter import Email, draft_email
-from app.embedder import Embed, as_paper, get_embedder
+from app.embedder import Embed, as_paper, as_question, get_embedder
 from app.models import Chunk, Document, DocumentField
 from app.policy import Policy
 from app.reader import ReadField, read_paper, read_text
 from app.sarvam import get_client
+from app.search import by_meaning
 
 app = FastAPI(title="agent-pwork")
 Database = Annotated[Session, Depends(get_db)]
@@ -79,6 +80,17 @@ class CompareIn(BaseModel):
 class CompareOut(BaseModel):
     changes: list[str]
     email: Email | None  # empty when nothing got worse, so no email is needed
+
+
+class QuestionIn(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+
+
+class Source(BaseModel):
+    document_id: int
+    filename: str
+    page: int
+    text: str
 
 
 @app.post("/documents", status_code=201)
@@ -180,6 +192,26 @@ def compare_documents(request: CompareIn, db: Database, owner: Owner, sarvam: Sa
         except SARVAM_ERRORS as error:
             raise sarvam_failed("write the email", error) from error
     return CompareOut(changes=changes.lines(), email=email)
+
+
+@app.post("/search")
+def search_papers(request: QuestionIn, db: Database, owner: Owner, embed: Embedder) -> list[Source]:
+    """Find the pieces of your papers that fit the question best."""
+    return [to_source(chunk) for chunk in find_chunks(db, owner, request.question, embed)]
+
+
+def find_chunks(db: Session, owner: int, question: str, embed: Embed) -> list[Chunk]:
+    try:
+        (vector,) = embed([as_question(question)])
+    except SARVAM_ERRORS as error:
+        raise sarvam_failed("search your papers", error) from error
+    return by_meaning(db, owner, vector)
+
+
+def to_source(chunk: Chunk) -> Source:
+    return Source(
+        document_id=chunk.document_id, filename=chunk.document.filename, page=chunk.page, text=chunk.text
+    )
 
 
 def find(db: Session, owner: int, document_id: int, lock: bool = False) -> Document:

@@ -1,0 +1,80 @@
+{
+  "health_new": [
+    {
+      "number": 1,
+      "blocks": [
+        "Nilgiri Health Cover",
+        "Renewal notice",
+        "Dear R. Mehta,",
+        "Your policy HL-20815 ends on 28 Feb 2027. Please renew it before this date.",
+        "Renewal premium: Rs. 15,950. This includes a family discount of 5%.",
+        "Sum insured: Rs. 5,00,000.",
+        "Questions? Write to care@nilgiri-health.example",
+        "Sample paper for testing. All details are made up."
+      ]
+    }
+  ],
+  "health_old": [
+    {
+      "number": 1,
+      "blocks": [
+        "Nilgiri Health Cover",
+        "Policy schedule",
+        "Dear R. Mehta,",
+        "Thank you for choosing us. Your policy HL-20815 is active until 28 Feb 2027.",
+        "Premium paid: Rs. 14,500. This includes a family discount of 5%.",
+        "Sum insured: Rs. 5,00,000.",
+        "Questions? Write to care@nilgiri-health.example",
+        "Sample paper for testing. All details are made up."
+      ]
+    }
+  ],
+  "home_new": [
+    {
+      "number": 1,
+      "blocks": [
+        "Gharonda Home Insurance",
+        "Renewal notice",
+        "<table><tr><td>Policy number</td><td>HM-3302</td></tr><tr><td>Policy holder</td><td>R. Mehta</td></tr><tr><td>Building cover</td><td>Rs. 30,00,000</td></tr><tr><td>Renewal premium</td><td>Rs. 4,200</td></tr><tr><td>Loyalty discount</td><td>10%</td></tr><tr><td>Policy expires on</td><td>31 Mar 2027</td></tr></table>",
+        "Questions? Write to support@gharonda-home.example",
+        "Sample paper for testing. All details are made up."
+      ]
+    }
+  ],
+  "home_old": [
+    {
+      "number": 1,
+      "blocks": [
+        "Gharonda Home Insurance",
+        "Policy schedule",
+        "<table><tr><td>Policy number</td><td>HM-3302</td></tr><tr><td>Policy holder</td><td>R. Mehta</td></tr><tr><td>Building cover</td><td>Rs. 30,00,000</td></tr><tr><td>Premium paid</td><td>Rs. 4,200</td></tr><tr><td>Loyalty discount</td><td>10%</td></tr><tr><td>Policy expires on</td><td>31 Mar 2027</td></tr></table>",
+        "Questions? Write to support@gharonda-home.example",
+        "Sample paper for testing. All details are made up."
+      ]
+    }
+  ],
+  "motor_new": [
+    {
+      "number": 1,
+      "blocks": [
+        "Suraksha Motor Insurance",
+        "Renewal notice",
+        "<table><tr><td>Policy number</td><td>MH-4471</td></tr><tr><td>Policy holder</td><td>R. Mehta</td></tr><tr><td>Insured vehicle value</td><td>Rs. 4,50,000</td></tr><tr><td>Renewal premium</td><td>Rs. 9,200</td></tr><tr><td>No-claim discount</td><td>Not applied</td></tr><tr><td>Policy expires on</td><td>12 Jan 2027</td></tr></table>",
+        "Questions? Write to help@suraksha-motor.example",
+        "Sample paper for testing. All details are made up."
+      ]
+    }
+  ],
+  "motor_old": [
+    {
+      "number": 1,
+      "blocks": [
+        "Suraksha Motor Insurance",
+        "Policy schedule",
+        "<table><tr><td>Policy number</td><td>MH-4471</td></tr><tr><td>Policy holder</td><td>R. Mehta</td></tr><tr><td>Insured vehicle value</td><td>Rs. 4,50,000</td></tr><tr><td>Premium paid</td><td>Rs. 7,800</td></tr><tr><td>No-claim discount</td><td>20%</td></tr><tr><td>Policy expires on</td><td>12 Jan 2027</td></tr></table>",
+        "Questions? Write to help@suraksha-motor.example",
+        "Sample paper for testing. All details are made up."
+      ]
+    }
+  ]
+}

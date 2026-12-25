@@ -276,6 +276,28 @@ def test_an_unsafe_draft_is_never_returned(api, sarvam):
     assert "5,000" not in response.text
 
 
+# Search
+
+
+def search(api, question):
+    return [source["filename"] for source in api.post("/search", json={"question": question}).json()]
+
+
+def test_search_finds_the_right_paper(api):
+    for name in ("motor_old.pdf", "health_old.pdf", "home_old.pdf"):
+        upload_and_read(api, name)
+    assert search(api, "Nilgiri Health Cover")[0] == "health_old.pdf"
+    assert search(api, "Gharonda Home Insurance")[0] == "home_old.pdf"
+
+
+def test_search_never_shows_papers_of_another_user(api, monkeypatch):
+    upload_and_read(api, "motor_old.pdf")
+    monkeypatch.setitem(app.dependency_overrides, current_user, lambda: 2)
+    assert search(api, "Suraksha Motor Insurance MH-4471") == []
+    upload_and_read(api, "home_old.pdf")
+    assert search(api, "Suraksha Motor Insurance MH-4471") == ["home_old.pdf"]
+
+
 # Missing or not ready
 
 
