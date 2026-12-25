@@ -4,24 +4,70 @@ Run: uv run --env-file .env uvicorn app.main:app --reload
 Then open http://127.0.0.1:8000/docs
 """
 
+import logging
 from typing import Annotated
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+from sarvamai import SarvamAI
+from sarvamai.core.api_error import ApiError
 from sqlalchemy.orm import Session
 
 from app import storage
+from app.checker import fields_to_confirm, invalid_fields
+from app.comparer import compare
 from app.db import get_db
-from app.models import Document
+from app.drafter import Email, draft_email
+from app.models import Document, DocumentField
+from app.policy import Policy
+from app.reader import ReadField, read_paper
+from app.sarvam import get_client
 
 app = FastAPI(title="agent-pwork")
 Database = Annotated[Session, Depends(get_db)]
+Sarvam = Annotated[SarvamAI, Depends(get_client)]
+
+# Everything that can go wrong while we talk to Sarvam. DraftError is a RuntimeError.
+SARVAM_ERRORS = (ApiError, httpx.HTTPError, RuntimeError, TimeoutError)
+
+
+class FieldOut(BaseModel):
+    name: str
+    value: str | None
+    confidence: float
+    page: int | None
+    please_confirm: str | None  # the reason, or empty when the field is fine
 
 
 class DocumentOut(BaseModel):
     id: int
     filename: str
     status: str
+    fields: list[FieldOut]
+
+
+class Corrections(BaseModel):
+    """Send only the fields you want to confirm or correct."""
+
+    model_config = ConfigDict(extra="forbid", coerce_numbers_to_str=True)
+
+    insurer: str | None = None
+    policy_number: str | None = None
+    premium: str | None = None
+    discount_percent: str | None = None
+    expiry_date: str | None = None
+
+
+class CompareIn(BaseModel):
+    old_document_id: int
+    new_document_id: int
+    your_name: str | None = None
+
+
+class CompareOut(BaseModel):
+    changes: list[str]
+    email: Email | None  # empty when nothing got worse, so no email is needed
 
 
 @app.post("/documents", status_code=201)
@@ -42,4 +88,123 @@ def upload(file: UploadFile, db: Database) -> DocumentOut:
     except Exception:
         storage.file_path(stored_name).unlink()  # do not keep a file that no row points to
         raise
-    return DocumentOut(id=document.id, filename=document.filename, status=document.status)
+    return show(document)
+
+
+@app.get("/documents/{document_id}")
+def get_document(document_id: int, db: Database) -> DocumentOut:
+    """See a paper and its fields."""
+    return show(find(db, document_id))
+
+
+@app.post("/documents/{document_id}/read")
+def read(document_id: int, db: Database, sarvam: Sarvam) -> DocumentOut:
+    """Read the five fields with Sarvam and save them. A paper is paid for only once."""
+    # The lock makes a second click wait, so we never pay twice for the same paper.
+    document = find(db, document_id, lock=True)
+    if document.status == "uploaded":
+        try:
+            fields = read_paper(sarvam, storage.file_path(document.stored_name))
+        except SARVAM_ERRORS as error:
+            raise sarvam_failed("read the paper", error) from error
+        document.fields = [
+            DocumentField(
+                name=field.name,
+                value=None if field.value is None else str(field.value),
+                confidence=field.confidence,
+                page=field.page,
+            )
+            for field in fields
+        ]
+        document.status = "read"
+        db.commit()
+    return show(document)
+
+
+@app.patch("/documents/{document_id}/fields")
+def confirm_fields(document_id: int, corrections: Corrections, db: Database) -> DocumentOut:
+    """Confirm or correct fields that the AI was not sure about."""
+    document = find(db, document_id, lock=True)
+    if document.status != "read":
+        raise HTTPException(409, f"Read document {document_id} first")
+
+    new_values = corrections.model_dump(exclude_none=True)
+    values = {field.name: field.value for field in document.fields} | new_values
+    wrong = invalid_fields([ReadField(name, value, 1, None) for name, value in values.items()])
+    if bad := sorted(wrong & new_values.keys()):
+        raise HTTPException(422, f"Not a valid value: {', '.join(bad)}")
+
+    for field in document.fields:
+        if field.name in new_values:
+            field.value = new_values[field.name].strip()
+            field.confirmed = True
+    db.commit()
+    return show(document)
+
+
+@app.post("/compare")
+def compare_documents(request: CompareIn, db: Database, sarvam: Sarvam) -> CompareOut:
+    """Find what changed and draft the email. Nothing is sent."""
+    old = to_policy(find(db, request.old_document_id))
+    new = to_policy(find(db, request.new_document_id))
+    try:
+        changes = compare(old, new)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+    email = None
+    if changes.worth_asking:
+        try:
+            email = draft_email(sarvam, changes, request.your_name)
+        except SARVAM_ERRORS as error:
+            raise sarvam_failed("write the email", error) from error
+    return CompareOut(changes=changes.lines(), email=email)
+
+
+def find(db: Session, document_id: int, lock: bool = False) -> Document:
+    document = db.get(Document, document_id, with_for_update=lock or None)
+    if document is None:
+        raise HTTPException(404, f"Document {document_id} not found")
+    return document
+
+
+def reasons_to_confirm(document: Document) -> dict[str, str]:
+    reasons = fields_to_confirm(
+        [ReadField(field.name, field.value, field.confidence, field.page) for field in document.fields]
+    )
+    confirmed = {field.name for field in document.fields if field.confirmed}
+    return {name: reason for name, reason in reasons.items() if name not in confirmed}
+
+
+def to_policy(document: Document) -> Policy:
+    """Refuse to compare facts that nobody has checked."""
+    if document.status != "read":
+        raise HTTPException(409, f"Read document {document.id} first")
+    if reasons := reasons_to_confirm(document):
+        raise HTTPException(409, f"Confirm these fields of document {document.id} first: {', '.join(reasons)}")
+    return Policy(**{field.name: field.value for field in document.fields})
+
+
+def show(document: Document) -> DocumentOut:
+    reasons = reasons_to_confirm(document)
+    return DocumentOut(
+        id=document.id,
+        filename=document.filename,
+        status=document.status,
+        fields=[
+            FieldOut(
+                name=field.name,
+                value=field.value,
+                confidence=field.confidence,
+                page=field.page,
+                please_confirm=reasons.get(field.name),
+            )
+            for field in document.fields
+        ],
+    )
+
+
+def sarvam_failed(task: str, error: Exception) -> HTTPException:
+    """Full details go to our log. The user gets a short message."""
+    logging.getLogger("uvicorn.error").error("Sarvam could not %s: %r", task, error)
+    return HTTPException(502, f"Could not {task}. Please try again.")

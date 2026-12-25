@@ -25,8 +25,7 @@ def confirm(fields: list[ReadField], paper: str, ask: Callable[[str], str] = inp
                 f"{paper}: {name} was read as {values[name]!r} ({reason}).\n"
                 "  Press Enter if it is right, or type the correct value: "
             ).strip()
-            value = answer.replace(",", "") if name == "premium" else answer
-            candidate = {**values, name: value or values[name]}
+            candidate = {**values, name: answer or values[name]}
             if name not in invalid_fields([ReadField(n, v, 1, None) for n, v in candidate.items()]):
                 values = candidate
                 break

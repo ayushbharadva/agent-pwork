@@ -3,7 +3,7 @@
 from datetime import date
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class Policy(BaseModel):
@@ -17,3 +17,9 @@ class Policy(BaseModel):
         ge=0, le=100, description="Discount in percent. 0 if the paper says the discount is not applied"
     )
     expiry_date: date = Field(description="Date the policy ends, as YYYY-MM-DD")
+
+    @field_validator("premium", mode="before")
+    @classmethod
+    def allow_commas(cls, value):
+        """You may type 9,200."""
+        return value.replace(",", "") if isinstance(value, str) else value

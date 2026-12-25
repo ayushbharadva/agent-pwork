@@ -1,6 +1,7 @@
 """One place that creates the Sarvam client, so the key is read only here."""
 
 import os
+from functools import lru_cache
 
 from sarvamai import SarvamAI
 
@@ -12,5 +13,6 @@ def get_api_key() -> str:
     return key
 
 
+@lru_cache  # make one client and reuse it
 def get_client() -> SarvamAI:
     return SarvamAI(api_subscription_key=get_api_key())
