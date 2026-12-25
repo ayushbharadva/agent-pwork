@@ -32,6 +32,8 @@ How to write these notes:
 - `docker compose up -d --wait`, then `uv run alembic upgrade head`: start the database and create the tables
 - `uv run pytest`: all tests, free. The database must be running
 - `uv run --env-file .env uvicorn app.main:app --reload`: the API, at http://127.0.0.1:8000/docs
+- `npm --prefix web install`, then `npm --prefix web run dev`: the web app, at http://127.0.0.1:3000. The API must be running
+- `npm --prefix web run build`: checks the types and builds the web app. Stop `dev` first
 - `uv run --env-file .env check samples/motor_old.pdf samples/motor_new.pdf`: the full flow, about ₹2
 - `uv run --env-file .env python -m scripts.score_reading`: reading score, about ₹6
 - `uv run --env-file .env python -m scripts.score_search` and `scripts.score_answers`: search and answer scores, under ₹1
@@ -45,6 +47,9 @@ How to write these notes:
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
 - The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.
-- There is no login yet, so the API must stay on 127.0.0.1.
+- There is no login yet, so the API and the web app must stay on 127.0.0.1. The web app passes `/api/*` on to the API.
+- The web app only shows and sends. Keep every rule and check in Python.
+- Changing the shape of `State` breaks tasks that are paused. Finish them first, or read both shapes.
+- The screens have no automatic tests: after a change, try them in the browser, also at phone width.
 - Sarvam 105B allows 60 requests a minute. One run of `score_answers` uses about 12 to 15.
 - Every query on papers or chunks must filter by owner (`user_id`).

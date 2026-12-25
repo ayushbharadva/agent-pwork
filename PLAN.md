@@ -420,7 +420,7 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [x] **Phase 3: API and database** (3.1, 3.2, 3.3, 3.4)
 - [x] **Phase 4: Search old papers** (4.1, 4.2, 4.3, 4.4): right paper first for 11 of 12 questions, right answers for 12 of 12
 - [x] **Phase 5: Agent with approval** (5.1, 5.2, 5.3, 5.4): the trick letter is blocked, and a task continues after the server is killed
-- [ ] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4)
+- [x] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4): Milestone 2 reached
 - [ ] **Phase 7: Send and follow up** (7.1, 7.2, 7.3, 7.4)
 - [ ] **Phase 8: Test and measure** (8.1, 8.2, 8.3, 8.4)
 - [ ] **Phase 9: Go live** (9.1, 9.2, 9.3, 9.4)
