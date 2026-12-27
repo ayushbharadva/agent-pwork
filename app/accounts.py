@@ -8,6 +8,7 @@ who steals the database cannot sign in with it.
 import secrets
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
+from threading import BoundedSemaphore
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerifyMismatchError
@@ -22,6 +23,7 @@ MAX_WRONG_TRIES = 5
 PAUSE = timedelta(minutes=15)
 
 hasher = PasswordHasher()
+few_at_a_time = BoundedSemaphore(4)  # each check needs 64 MB on purpose. 40 at once would fill a small server
 NOBODY = hasher.hash(secrets.token_urlsafe())  # checked when the email is unknown, so both cases take equally long
 
 
@@ -38,7 +40,8 @@ class TooManyTries(ValueError):
 
 
 def sign_up(db: Session, email: str, password: str) -> User:
-    user = User(email=email.lower(), password_hash=hasher.hash(password))
+    with few_at_a_time:
+        user = User(email=email.lower(), password_hash=hasher.hash(password))
     db.add(user)
     try:
         db.commit()
@@ -70,7 +73,8 @@ def sign_in(db: Session, email: str, password: str) -> User:
 
 def matches(password_hash: str, password: str) -> bool:
     try:
-        return hasher.verify(password_hash, password)
+        with few_at_a_time:
+            return hasher.verify(password_hash, password)
     except (VerifyMismatchError, InvalidHashError):  # InvalidHash: an account without a password
         return False
 

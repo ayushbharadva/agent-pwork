@@ -24,3 +24,12 @@ FOLLOW_UP_MINUTES = int(os.environ.get("FOLLOW_UP_MINUTES", 3 * 24 * 60))
 HTTPS_ONLY = os.environ.get("HTTPS_ONLY", "0") == "1"
 
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "uploads"))
+# With a name here, the papers live in this S3 bucket, and UPLOAD_DIR only holds copies.
+S3_BUCKET = os.environ.get("S3_BUCKET", "")
+
+# In 24 hours: how many for one person, and how many for everybody together. 0 means no limit.
+LIMITS = {
+    "paper": (int(os.environ.get("PAPERS_EACH", "0")), int(os.environ.get("PAPERS_ALL", "0"))),
+    "request": (int(os.environ.get("REQUESTS_EACH", "0")), int(os.environ.get("REQUESTS_ALL", "0"))),
+}
+MAX_PAGES = int(os.environ.get("MAX_PAGES", "0"))  # of one paper. Sarvam wants money for every page

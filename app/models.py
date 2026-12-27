@@ -151,6 +151,17 @@ class FollowUp(Base):
     done: Mapped[bool] = mapped_column(default=False)
 
 
+class Use(Base):
+    """One thing that cost us money, to count what a person used today. Kept for 24 hours."""
+
+    __tablename__ = "uses"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str]  # "paper" or "request"
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
 class DocumentField(Base):
     """One fact read from a paper, such as the premium."""
 

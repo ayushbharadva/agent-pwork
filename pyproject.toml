@@ -6,6 +6,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14",
     "argon2-cffi>=25.1",
+    "boto3>=1.40",
     "celery[redis]>=5.7.0",
     "fastapi>=0.115",
     "langfuse>=5.3",

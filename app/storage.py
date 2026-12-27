@@ -1,7 +1,14 @@
-"""Check an uploaded file and save it on disk."""
+"""Check an uploaded file and save it.
+
+At home the papers are in the folder uploads/. On the server they are in S3, the file storage of Amazon, so they
+survive when the machine breaks. A paper never changes, so a copy on our own disk is always right.
+"""
 
 import uuid
+from functools import lru_cache
 from pathlib import Path
+
+import boto3
 
 from app import config
 
@@ -29,10 +36,35 @@ def save_file(content: bytes) -> str:
 
     # We never use the uploaded name on disk: "../../secret.pdf" could escape the folder.
     stored_name = f"{uuid.uuid4().hex}{ending}"
-    config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    file_path(stored_name).write_bytes(content)
+    if config.S3_BUCKET:
+        s3().put_object(Bucket=config.S3_BUCKET, Key=stored_name, Body=content)
+    write(config.UPLOAD_DIR / stored_name, content)
     return stored_name
 
 
 def file_path(stored_name: str) -> Path:
-    return config.UPLOAD_DIR / stored_name
+    """The paper on our own disk. If it is only in S3, get it first."""
+    path = config.UPLOAD_DIR / stored_name
+    if config.S3_BUCKET and not path.exists():
+        write(path, s3().get_object(Bucket=config.S3_BUCKET, Key=stored_name)["Body"].read())
+    return path
+
+
+def delete_file(stored_name: str) -> None:
+    if config.S3_BUCKET:
+        s3().delete_object(Bucket=config.S3_BUCKET, Key=stored_name)
+    (config.UPLOAD_DIR / stored_name).unlink(missing_ok=True)
+
+
+def write(path: Path, content: bytes) -> None:
+    """First under another name, so nobody can see half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    unfinished = path.with_name(f"{path.name}.{uuid.uuid4().hex}")
+    unfinished.write_bytes(content)
+    unfinished.replace(path)
+
+
+@lru_cache  # make one client and reuse it
+def s3():
+    """No key is needed here: on the server, the machine itself has the right to use the bucket."""
+    return boto3.client("s3")

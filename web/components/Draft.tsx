@@ -21,6 +21,9 @@ type Props = {
 
 const day = (time: string) => new Date(time).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
 
+// On the public server nobody may look into the test inbox: it has the emails of all people.
+const atHome = typeof window !== "undefined" && ["127.0.0.1", "localhost"].includes(window.location.hostname);
+
 /** The email, and your decision about it. You always decide about the exact version on the screen. */
 export function Draft({ task, draft, version, busy, act }: Props) {
   const waiting = task.status === "waiting_for_approval";
@@ -114,8 +117,9 @@ export function Draft({ task, draft, version, busy, act }: Props) {
       </div>
       {(waiting || end === "sent") && (
         <p className="hint">
-          For now, every email goes to a <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">test inbox</a> on
-          this computer. Your insurer gets nothing.
+          For now, every email goes to a{" "}
+          {atHome ? <a href="http://127.0.0.1:8025" target="_blank" rel="noreferrer">test inbox</a> : "test inbox"}. Your
+          insurer gets nothing.
         </p>
       )}
     </section>

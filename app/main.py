@@ -22,7 +22,7 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import accounts, agent, config, jobs, pages, papers, storage
+from app import accounts, agent, config, jobs, limits, pages, papers, storage
 from app.answerer import answer_question
 from app.comparer import compare, percent, rupees
 from app.db import get_db, get_sessions
@@ -65,6 +65,15 @@ def current_user(user: Me) -> int:
 
 # Every function with an Owner works only for somebody who is signed in, and only with their papers.
 Owner = Annotated[int, Depends(current_user)]
+
+
+def current_spender(db: Database, owner: Owner) -> int:
+    limits.use(db, owner, "request")
+    return owner
+
+
+# The same, for functions that use AI. They cost money, so each call is counted.
+Spender = Annotated[int, Depends(current_spender)]
 
 
 def get_graph(request: Request) -> CompiledStateGraph:
@@ -192,6 +201,11 @@ def not_ready(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(error)}, 409)
 
 
+@app.exception_handler(limits.LimitReached)
+def limit_reached(_: Request, error: Exception) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, 429)
+
+
 class FieldOut(BaseModel):
     name: str
     value: str | None
@@ -303,10 +317,13 @@ def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
 
     document = Document(user_id=owner, filename=file.filename or "unnamed", stored_name=stored_name)
     try:
+        if config.MAX_PAGES and pages.count_pages(storage.file_path(stored_name)) > config.MAX_PAGES:
+            raise HTTPException(413, f"This demo reads papers with up to {config.MAX_PAGES} pages.")
+        limits.use(db, owner, "paper")
         db.add(document)
         db.commit()
     except Exception:
-        storage.file_path(stored_name).unlink()  # do not keep a file that no row points to
+        storage.delete_file(stored_name)  # do not keep a file that no row points to
         raise
     return show(document)
 
@@ -332,7 +349,7 @@ def get_page(document_id: int, number: int, db: Database, owner: Owner) -> Respo
 
 
 @app.post("/documents/{document_id}/read")
-def read(document_id: int, db: Database, owner: Owner, sarvam: Sarvam, embed: Embedder) -> DocumentOut:
+def read(document_id: int, db: Database, owner: Spender, sarvam: Sarvam, embed: Embedder) -> DocumentOut:
     """Read the five fields and all the text, check that the text is safe, and save it all. A paper is paid for only once."""
     try:
         papers.read(db, owner, document_id, sarvam, embed)
@@ -351,7 +368,7 @@ def confirm_fields(document_id: int, corrections: Corrections, db: Database, own
 
 
 @app.post("/compare")
-def compare_documents(request: CompareIn, db: Database, owner: Owner, sarvam: Sarvam) -> CompareOut:
+def compare_documents(request: CompareIn, db: Database, owner: Spender, sarvam: Sarvam) -> CompareOut:
     """Find what changed and draft the email. Nothing is sent."""
     old = papers.to_policy(papers.find(db, owner, request.old_document_id))
     new = papers.to_policy(papers.find(db, owner, request.new_document_id))
@@ -370,13 +387,13 @@ def compare_documents(request: CompareIn, db: Database, owner: Owner, sarvam: Sa
 
 
 @app.post("/search")
-def search_papers(request: QuestionIn, db: Database, owner: Owner, embed: Embedder) -> list[Source]:
+def search_papers(request: QuestionIn, db: Database, owner: Spender, embed: Embedder) -> list[Source]:
     """Find the pieces of your papers that fit the question best."""
     return [to_source(chunk) for chunk in find_chunks(db, owner, request.question, embed)]
 
 
 @app.post("/ask")
-def ask(request: QuestionIn, db: Database, owner: Owner, sarvam: Sarvam, embed: Embedder) -> AnswerOut:
+def ask(request: QuestionIn, db: Database, owner: Spender, sarvam: Sarvam, embed: Embedder) -> AnswerOut:
     """Ask a question about your papers. The answer comes with the pages that prove it."""
     chunks = find_chunks(db, owner, request.question, embed)
     try:
@@ -387,7 +404,7 @@ def ask(request: QuestionIn, db: Database, owner: Owner, sarvam: Sarvam, embed: 
 
 
 @app.post("/tasks", status_code=201)
-def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
+def start_task(request: TaskIn, db: Database, owner: Spender, graph: Graph, queue: Queue) -> TaskOut:
     """Let the agent handle a renewal letter. It answers at once. Follow the work with GET /tasks/{id}.
 
     Starting twice gives you the same task.
@@ -431,14 +448,14 @@ def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
 
 
 @app.post("/tasks/{task_id}/continue")
-def continue_task(task_id: int, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
+def continue_task(task_id: int, db: Database, owner: Spender, graph: Graph, queue: Queue) -> TaskOut:
     """Try again after an error. Finished steps do not run again."""
     return hand_over(db, find_task(db, owner, task_id, lock=True), graph, queue)
 
 
 @app.post("/tasks/{task_id}/answer")
 def answer_task(
-    task_id: int, reply: AnswerIn, db: Database, owner: Owner, graph: Graph, queue: Queue, sessions: Sessions
+    task_id: int, reply: AnswerIn, db: Database, owner: Spender, graph: Graph, queue: Queue, sessions: Sessions
 ) -> TaskOut:
     """Answer the agent's question. It goes on from where it paused."""
     task = find_task(db, owner, task_id, lock=True)
@@ -447,7 +464,7 @@ def answer_task(
 
 
 @app.post("/tasks/{task_id}/redo")
-def redo_task(task_id: int, db: Database, owner: Owner, graph: Graph, queue: Queue) -> TaskOut:
+def redo_task(task_id: int, db: Database, owner: Spender, graph: Graph, queue: Queue) -> TaskOut:
     """You corrected a paper: look at everything again. An email that was already written is written again."""
     task = find_task(db, owner, task_id, lock=True)
     agent.redo(graph, task_id)

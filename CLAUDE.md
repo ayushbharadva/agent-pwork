@@ -50,7 +50,7 @@ How to write these notes:
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
 - The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.
-- A new API function needs `owner: Owner`. `tests/test_accounts.py` tries every address without a login.
+- A new API function needs `owner: Owner`, or `owner: Spender` when it uses AI, so the daily limits in `app/limits.py` count it. `tests/test_accounts.py` tries every address without a login.
 - Never show the output of `docker compose config` or `docker inspect`: it contains the Sarvam key. Use `config --quiet`.
 - `.dockerignore` lists what may go into the image. A new folder that the app needs must be added there and in `Dockerfile`.
 - The address of the API is written into the web build (`API_URL` in `web/Dockerfile`).
@@ -67,4 +67,5 @@ How to write these notes:
 - The readings of the sample papers are saved in `samples/*.json`. A change of `app/policy.py` or of a sample paper means reading again, about ₹1.50 per page. Sarvam gives only ₹100 for free.
 - A new model call needs `monitor.call(...)` around it, or its cost is missing in Langfuse. In a new thread, use `copy_context().run`.
 - After improving something with the score, check it with new questions too.
+- Open, save and delete papers only through `app/storage.py`: on the public server they live in S3.
 - Every query on papers or chunks must filter by owner (`user_id`).
