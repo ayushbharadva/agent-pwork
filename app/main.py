@@ -241,6 +241,13 @@ class AnswerOut(BaseModel):
     sources: list[Source]  # empty when the answer was not found
 
 
+@app.get("/health")
+def health(db: Database) -> dict[str, bool]:
+    """For Docker: are the API and its database alive?"""
+    db.execute(select(1))
+    return {"ok": True}
+
+
 @app.post("/register", status_code=201)
 def register(new: SignUpIn, response: Response, db: Database) -> MeOut:
     """Make an account. You are signed in at once."""

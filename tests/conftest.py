@@ -34,7 +34,7 @@ def test_engine():
             if not connection.scalar(text("SELECT 1 FROM pg_database WHERE datname = 'pwork_test'")):
                 connection.execute(text("CREATE DATABASE pwork_test"))
     except OperationalError:
-        pytest.fail("The database is not running. Start it with: docker compose up -d --wait")
+        pytest.fail("The database is not running. Start it with: docker compose up -d --wait db")
     finally:
         admin.dispose()
 

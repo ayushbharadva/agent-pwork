@@ -13,7 +13,7 @@ from app.models import Login, User
 from tests.fakes import upload
 
 ANNA = {"email": "anna@example.com", "password": "correct horse battery"}
-OPEN = {"/register", "/login", "/logout"}  # these work without a login
+OPEN = {"/health", "/register", "/login", "/logout"}  # these work without a login
 CLOSED = [(method, route.path) for route in app.routes if isinstance(route, APIRoute) and route.path not in OPEN for method in route.methods]
 
 
@@ -38,6 +38,10 @@ def test_nothing_works_without_signing_in(new_browser, method, path):
     wrong = new_browser()
     wrong.cookies.set("login", "a-guess")
     assert wrong.request(method, path).status_code == 401
+
+
+def test_docker_can_ask_if_we_are_alive(new_browser):
+    assert new_browser().get("/health").json() == {"ok": True}
 
 
 def test_signing_up_signs_you_in(anna):

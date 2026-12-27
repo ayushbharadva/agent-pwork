@@ -1,6 +1,80 @@
-# Start all of them:   docker compose up -d --wait
-# Stop it:             docker compose down      (your data is kept)
+# Start the whole app:   docker compose up -d --wait --build     then open http://127.0.0.1:3000
+# Only the helpers:      docker compose up -d --wait db redis mail     (when you work on the code)
+# Stop:                  docker compose down     (your data is kept. With -v it is DELETED)
+
+# Shared by the three containers that run our Python code.
+x-python: &python
+  image: agent-pwork-python
+  build: .                                 # the recipe is in ./Dockerfile
+  environment: &settings
+    # Inside Docker, a container finds another one by its name: "db", "redis", "mail".
+    DATABASE_URL: postgresql+psycopg://pwork:pwork@db:5432/pwork
+    REDIS_URL: redis://redis:6379/0
+    MAIL_HOST: mail
+    MAIL_API: http://mail:8025/api/v1
+    UPLOAD_DIR: /srv/uploads
+    LANGFUSE_URL: ${LANGFUSE_URL-http://host.docker.internal:3001}   # your computer, seen from a container
+  volumes:
+    - ./uploads:/srv/uploads               # the same folder as without Docker, so your papers are always there
+
 services:
+  tables:                                  # creates or updates the tables, then stops. That is normal
+    <<: *python
+    container_name: agent-pwork-tables
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db: {condition: service_healthy}
+
+  api:                                     # no ports: only the web container can reach it
+    <<: *python
+    container_name: agent-pwork-api
+    environment:
+      <<: *settings
+      SARVAM_API_KEY:                      # empty here: Docker takes the value from .env. It is not in the image
+    depends_on:
+      tables: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 40s
+      start_interval: 2s
+
+  worker:                                  # the same image, but it runs another program
+    <<: *python
+    container_name: agent-pwork-worker
+    command: ["celery", "-A", "app.jobs", "worker", "--pool", "threads", "--concurrency", "4", "--beat", "--loglevel", "info"]
+    environment:
+      <<: *settings
+      SARVAM_API_KEY:
+      FOLLOW_UP_MINUTES: ${FOLLOW_UP_MINUTES:-4320}   # 3 days
+    depends_on:
+      tables: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      mail: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.jobs inspect ping -d celery@$$HOSTNAME"]
+      interval: 60s
+      timeout: 15s
+      start_period: 40s
+      start_interval: 5s
+
+  web:                                     # the only door to the app
+    image: agent-pwork-web
+    build: ./web
+    container_name: agent-pwork-web
+    ports:
+      - "127.0.0.1:3000:3000"              # 127.0.0.1: only this computer can open it
+    depends_on:
+      api: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/login"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 2s
+
   db:
     image: pgvector/pgvector:pg18          # PostgreSQL plus vector search, which we need in Phase 4
     container_name: agent-pwork-db

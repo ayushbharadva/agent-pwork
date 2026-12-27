@@ -1,0 +1,8 @@
+# What may go into the Python image. Everything is forbidden first, so .env and uploads/ can never slip in.
+*
+!app
+!migrations
+!alembic.ini
+!pyproject.toml
+!uv.lock
+**/__pycache__

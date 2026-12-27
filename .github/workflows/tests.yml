@@ -49,3 +49,20 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run build                 # also checks the types
+
+  containers:                              # does the whole app start on an empty computer, with one command?
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: mkdir -m 777 uploads          # on Linux, the app's user may not write into a folder of another user
+      - run: docker compose up -d --wait --build
+      - name: Sign up, upload a paper and look at its first page
+        run: |
+          curl -sSf -c cookies -H 'content-type: application/json' \
+            -d '{"email": "robot@example.com", "password": "only for this test"}' http://127.0.0.1:3000/api/register
+          curl -sSf -b cookies -F file=@samples/motor_old.pdf http://127.0.0.1:3000/api/documents
+          curl -sSf -b cookies -o page.png http://127.0.0.1:3000/api/documents/1/pages/1
+          file page.png | grep PNG
+      - if: failure()
+        run: docker compose logs --tail 50
