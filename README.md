@@ -40,7 +40,7 @@ The agent does those three jobs. You check, and press one button.
 | **Document AI** | Turns the letter into five facts, each with a confidence and a page | [`app/reader.py`](app/reader.py) |
 | **Sarvam 105B** | Writes the email, and answers questions about your papers | [`app/drafter.py`](app/drafter.py), [`app/answerer.py`](app/answerer.py) |
 | **Sarvam Prism** | Gives the probability that a letter tries to trick the AI. Code applies the limit | [`app/safety.py`](app/safety.py) |
-| **EmbeddingGemma 2**, on Sarvam's API | Finds the right old paper by meaning | [`app/embedder.py`](app/embedder.py) |
+| **Token Factory** (EmbeddingGemma 2) | Finds the right old paper by meaning | [`app/embedder.py`](app/embedder.py) |
 
 **Python does the maths, not the AI.** A model can get a subtraction wrong. Code cannot. Code also checks every number in the email before you see it.
 
