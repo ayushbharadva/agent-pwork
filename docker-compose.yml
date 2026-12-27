@@ -30,6 +30,7 @@ services:
     container_name: agent-pwork-api
     environment:
       <<: *settings
+      HTTPS_ONLY: ${HTTPS_ONLY:-0}         # must be 1 on a public server
       SARVAM_API_KEY:                      # empty here: Docker takes the value from .env. It is not in the image
     depends_on:
       tables: {condition: service_completed_successfully}

@@ -424,5 +424,9 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [x] **Phase 6: Web app** (6.1, 6.2, 6.3, 6.4): Milestone 2 reached
 - [x] **Phase 7: Send and follow up** (7.1, 7.2, 7.3, 7.4): after a crash right after sending, there is still one email
 - [x] **Phase 8: Test and measure** (8.1, 8.2, 8.3, 8.4): all targets reached on 40 papers. Fields 99%, right paper in the top 5 98%, answers 18 of 18, sent without approval 0
-- [ ] **Phase 9: Go live** (9.1, 9.2, 9.3, 9.4)
+- [ ] **Phase 9: Go live**
+  - [x] 9.1 Login: another person gets 404 for your paper, its pages and its tasks
+  - [x] 9.2 Containers: one command starts the whole app, also on an empty GitHub computer
+  - [ ] 9.3 Deploy
+  - [ ] 9.4 README and demo
 - [ ] **Phase 10: Extras** (10.1, 10.2, 10.3)

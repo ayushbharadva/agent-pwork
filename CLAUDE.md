@@ -29,7 +29,8 @@ How to write these notes:
 - All sample papers are made up. Never add real papers. `uploads/` is in `.gitignore`.
 
 ## Commands
-- `docker compose up -d --wait`, then `uv run alembic upgrade head`: start the database, the queue and the test inbox, and create the tables
+- `docker compose up -d --wait --build`: the whole app in containers, at http://127.0.0.1:3000. `docker compose down` stops it. Never add `-v`: it deletes the data
+- `docker compose up -d --wait db redis mail`, then `uv run alembic upgrade head`: only the helpers, for working on the code. Do not run the containers `api`, `worker` and `web` at the same time
 - `uv run pytest`: all tests, free. The database must be running
 - `uv run --env-file .env uvicorn app.main:app --reload`: the API, at http://127.0.0.1:8000/docs
 - `uv run --env-file .env celery -A app.jobs worker --pool threads --concurrency 4 --beat`: the worker and its timer. It does not reload: restart it after a code change. `FOLLOW_UP_MINUTES=1` in front makes reminders come fast
@@ -49,10 +50,14 @@ How to write these notes:
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
 - The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.
+- A new API function needs `owner: Owner`. `tests/test_accounts.py` tries every address without a login.
+- Never show the output of `docker compose config` or `docker inspect`: it contains the Sarvam key. Use `config --quiet`.
+- `.dockerignore` lists what may go into the image. A new folder that the app needs must be added there and in `Dockerfile`.
+- The address of the API is written into the web build (`API_URL` in `web/Dockerfile`).
 - A job holds only a task number. Save everything in PostgreSQL before you call the queue, and give the row lock back first.
 - Emails go out only through `send_email(approval_id)` in `app/actions.py`. Never give a tool free text or an address.
 - Emails go only to Mailpit. "Send once" asks Mailpit whether it already has the email, so a real mail service needs its own way (Phase 9).
-- There is no login yet, so the API and the web app must stay on 127.0.0.1. The web app passes `/api/*` on to the API.
+- There is no HTTPS yet, so everything must stay on 127.0.0.1. A public server needs `HTTPS_ONLY=1`, another database password, and a limit on what each person may spend. The web app passes `/api/*` on to the API.
 - The web app only shows and sends. Keep every rule and check in Python.
 - Changing the shape of `State` breaks tasks that are paused. Finish them first, or read both shapes.
 - The screens have no automatic tests: after a change, try them in the browser, also at phone width.
