@@ -55,8 +55,8 @@ export default function LoginPage() {
         </p>
       </section>
       <form className="login" onSubmit={send}>
-        <h1>{isNew ? "Create your account" : "Sign in"}</h1>
-        <p className="lead">Only you can see your papers.</p>
+        <h1>{isNew ? "Create your account" : "Sign in to pwork"}</h1>
+        <p className="lead">Your paperwork, done. Only you can see your papers.</p>
         <label htmlFor="email">Email</label>
         <input id="email" name="email" type="email" required maxLength={254} autoComplete="username" />
         <label htmlFor="password">Password</label>

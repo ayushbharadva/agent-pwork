@@ -5,28 +5,34 @@ import { flushSync } from "react-dom";
 import { wantsCalm } from "@/lib/motion";
 import { Icon } from "./Icon";
 
-const THEMES = [
-  { name: "light", icon: "sun", label: "Light" },
-  { name: "dark", icon: "moon", label: "Dark" },
-  { name: "system", icon: "screen", label: "Same as my device" },
-] as const;
-type Theme = (typeof THEMES)[number]["name"];
+const deviceIsDark = () => window.matchMedia("(prefers-color-scheme: dark)").matches;
 
+/** One button: light or dark. Until you press it, the page looks like the rest of your device. */
 export function ThemeSwitch() {
-  const [theme, setTheme] = useState<Theme>();
+  const [dark, setDark] = useState(false);
+
   useEffect(() => {
-    setTheme((document.documentElement.dataset.theme as Theme) ?? "system");
+    const look = () => {
+      const saved = document.documentElement.dataset.theme;
+      setDark(saved ? saved === "dark" : deviceIsDark());
+    };
+    look();
+    const device = window.matchMedia("(prefers-color-scheme: dark)");
+    device.addEventListener("change", look);
+    return () => device.removeEventListener("change", look);
   }, []);
 
-  function choose(next: Theme) {
+  function press() {
+    const next = !dark;
     const change = () => {
-      flushSync(() => setTheme(next));
-      if (next === "system") {
+      flushSync(() => setDark(next));
+      if (next === deviceIsDark()) {
+        // The same as your device: forget the choice, so the page follows the device again.
         delete document.documentElement.dataset.theme;
         localStorage.removeItem("theme");
       } else {
-        document.documentElement.dataset.theme = next;
-        localStorage.setItem("theme", next);
+        document.documentElement.dataset.theme = next ? "dark" : "light";
+        localStorage.setItem("theme", next ? "dark" : "light");
       }
     };
     // The browser fades from the old picture of the page to the new one. Older browsers just switch.
@@ -35,12 +41,10 @@ export function ThemeSwitch() {
   }
 
   return (
-    <span className="switch themes" role="group" aria-label="Colours" data-at={THEMES.findIndex(({ name }) => name === theme)}>
-      {THEMES.map(({ name, icon, label }) => (
-        <button key={name} aria-pressed={theme === name} aria-label={label} title={label} onClick={() => choose(name)}>
-          <Icon name={icon} />
-        </button>
-      ))}
-    </span>
+    <button className="round quiet theme" aria-label="Dark mode" aria-pressed={dark} title={dark ? "Light mode" : "Dark mode"} onClick={press}>
+      {/* CSS shows one of the two, so the right one is there before React starts */}
+      <Icon name="moon" />
+      <Icon name="sun" />
+    </button>
   );
 }

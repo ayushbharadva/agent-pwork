@@ -11,7 +11,7 @@ import "./globals.css";
 const sans = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-sans" });
 const letter = Literata({ subsets: ["latin", "latin-ext"], variable: "--font-letter" }); // only for real letters
 
-export const metadata: Metadata = { title: "AI Paperwork Agent" };
+export const metadata: Metadata = { title: "pwork: your paperwork, done" };
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f1f6f6" },
@@ -35,7 +35,7 @@ export default function Layout({ children }: { children: ReactNode }) {
                 <rect x="10" y="3" width="15" height="19" rx="3" />
                 <path d="M14 9h7M14 13h7M14 17h4" />
               </svg>
-              AI Paperwork Agent
+              pwork
             </Link>
             <span className="tools">
               <ThemeSwitch />

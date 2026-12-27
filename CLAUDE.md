@@ -1,4 +1,6 @@
-# agent-pwork
+# pwork
+
+The app is called **pwork** ("your paperwork, done"), always in small letters. The repo, folder and containers are called `agent-pwork`.
 
 Reads an old policy and its renewal, finds what changed, and drafts an email to the insurer.
 Plan, phases and progress: `PLAN.md`.
