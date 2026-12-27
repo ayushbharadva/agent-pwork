@@ -7,9 +7,10 @@ export const LABELS: Record<string, string> = {
   insurer: "Insurance company",
   policy_number: "Policy number",
   premium: "Premium in rupees",
-  discount_percent: "Discount in percent (0 if there is none)",
-  expiry_date: "Policy ends on (year-month-day)",
+  discount_percent: "Discount in percent",
+  expiry_date: "Policy ends on",
 };
+const HINTS: Record<string, string> = { discount_percent: "0 if there is none", expiry_date: "Year-month-day" };
 
 type Props = {
   paper: Paper;
@@ -41,12 +42,14 @@ export function Fields({ paper, locked, rewrites, onPage, onSave }: Props) {
     }
   }
 
-  if (paper.fields.length === 0) return <p className="lead">The facts will show up here after reading.</p>;
   return (
-    <form onSubmit={save}>
+    <form className="card facts" onSubmit={save}>
       {paper.fields.map((field) => (
         <div key={field.name} className={field.please_confirm && !locked ? "fact unsure" : "fact"}>
-          <label htmlFor={`${paper.id}-${field.name}`}>{LABELS[field.name] ?? field.name}</label>
+          <label htmlFor={`${paper.id}-${field.name}`}>
+            {LABELS[field.name] ?? field.name}
+            {HINTS[field.name] && !locked && <small>{HINTS[field.name]}</small>}
+          </label>
           <input
             id={`${paper.id}-${field.name}`}
             value={values[field.name]}
@@ -54,22 +57,20 @@ export function Fields({ paper, locked, rewrites, onPage, onSave }: Props) {
             autoComplete="off"
             onChange={(event) => setValues({ ...values, [field.name]: event.target.value })}
           />
-          <p>
-            {field.please_confirm && !locked && <b>Please check: {field.please_confirm}. </b>}
-            {field.page && (
-              <button type="button" className="link" onClick={() => onPage(field.page!)}>
-                Page {field.page}
-              </button>
-            )}
-          </p>
+          {field.page && (
+            <button type="button" className="link" onClick={() => onPage(field.page!)}>
+              Page {field.page}
+            </button>
+          )}
+          {field.please_confirm && !locked && <p>Please check: {field.please_confirm}.</p>}
         </div>
       ))}
       {toSave.length > 0 && !locked && (
-        <>
-          <button className="go">{changed.length ? "Save and go on" : "This is right, go on"}</button>
+        <div className="foot">
           {error && <p className="error" role="alert">{error}</p>}
+          <button className="go">{changed.length ? "Save and go on" : "This is right, go on"}</button>
           {rewrites && <p className="hint">The email will be written again.</p>}
-        </>
+        </div>
       )}
     </form>
   );

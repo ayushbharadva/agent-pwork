@@ -60,7 +60,8 @@ How to write these notes:
 - There is no HTTPS yet, so everything must stay on 127.0.0.1. A public server needs `HTTPS_ONLY=1`, another database password, and a limit on what each person may spend. The web app passes `/api/*` on to the API.
 - The web app only shows and sends. Keep every rule and check in Python.
 - Changing the shape of `State` breaks tasks that are paused. Finish them first, or read both shapes.
-- The screens have no automatic tests: after a change, try them in the browser, also at phone width.
+- Colours only through the names at the top of `web/app/globals.css`, each with a light and a dark value. Never write a colour in a component.
+- The screens have no automatic tests: after a change, try them in the browser, in light and dark, also at phone width.
 - Sarvam 105B allows 60 requests a minute. One run of `scripts.score` uses about 50, so wait a minute before the next one.
 - The readings of the sample papers are saved in `samples/*.json`. A change of `app/policy.py` or of a sample paper means reading again, about ₹1.50 per page. Sarvam gives only ₹100 for free.
 - A new model call needs `monitor.call(...)` around it, or its cost is missing in Langfuse. In a new thread, use `copy_context().run`.

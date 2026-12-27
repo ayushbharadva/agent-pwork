@@ -58,7 +58,9 @@ def test_you_can_follow_the_steps_while_the_agent_works(api, sarvam, monkeypatch
     monkeypatch.setattr(sarvam, "create", look_while_checking)
     api.post("/tasks", json={"document_id": document_id})
     assert seen == [("working", "check_safety")]
-    assert api.get("/tasks").json() == [{"id": 1, "filename": "motor_new.pdf", "status": "waiting_for_answer"}]
+    (row,) = api.get("/tasks").json()
+    assert (row["filename"], row["status"]) == ("motor_new.pdf", "waiting_for_answer")
+    assert (row["insurer"], row["policy_number"]) == ("Suraksha Motor Insurance", "MH-4471")
 
 
 def test_after_an_error_only_the_failed_step_runs_again(api, sarvam, saver, monkeypatch):

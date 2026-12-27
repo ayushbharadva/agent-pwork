@@ -148,6 +148,8 @@ class ChangeOut(BaseModel):
 class TaskOut(BaseModel):
     id: int
     filename: str
+    insurer: str | None  # empty until the letter is read
+    policy_number: str | None
     status: str
     step: str | None  # the step that runs now
     error: str | None  # why it stopped. Try again with /continue
@@ -166,7 +168,10 @@ class TaskOut(BaseModel):
 class TaskRow(BaseModel):
     id: int
     filename: str
+    insurer: str | None  # empty until the letter is read
+    policy_number: str | None
     status: str
+    created_at: datetime
 
 
 @app.exception_handler(papers.PaperNotFound)
@@ -399,7 +404,15 @@ def list_tasks(db: Database, owner: Owner, graph: Graph) -> list[TaskRow]:
     """Your 20 newest tasks."""
     tasks = db.scalars(select(Task).where(Task.user_id == owner).order_by(Task.id.desc()).limit(20))
     return [
-        TaskRow(id=task.id, filename=task.document.filename, status=show_status(task, graph)) for task in tasks
+        TaskRow(
+            id=task.id,
+            filename=task.document.filename,
+            insurer=fact(task.document, "insurer"),
+            policy_number=fact(task.document, "policy_number"),
+            status=show_status(task, graph),
+            created_at=task.created_at,
+        )
+        for task in tasks
     ]
 
 
@@ -486,6 +499,10 @@ def find_task(db: Session, owner: int, task_id: int, lock: bool = False) -> Task
     return task
 
 
+def fact(document: Document, name: str) -> str | None:
+    return next((field.value for field in document.fields if field.name == name), None)
+
+
 def show_changes(db: Session, task: Task, state: agent.State) -> list[ChangeOut]:
     """Every change with the two pages that prove it."""
     if not state.get("changes"):
@@ -515,6 +532,8 @@ def show_task(db: Session, task: Task, graph: CompiledStateGraph) -> TaskOut:
     return TaskOut(
         id=task.id,
         filename=task.document.filename,
+        insurer=fact(task.document, "insurer"),
+        policy_number=fact(task.document, "policy_number"),
         status=status,
         step=agent.next_step(graph, task.id),
         error=task.error,

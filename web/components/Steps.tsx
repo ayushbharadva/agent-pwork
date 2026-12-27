@@ -22,11 +22,14 @@ export function Steps({ task, busy }: { task: Task; busy: boolean }) {
           const state = index < at || (ended && index === at) ? "done" : index === at ? "now" : "later";
           return (
             <li key={step.name} className={state} aria-current={state === "now" ? "step" : undefined}>
-              {step.label}
+              <span>{step.label}</span>
             </li>
           );
         })}
       </ol>
+      <p className="where">
+        Step {at + 1} of {STEPS.length}: {STEPS[at].label}
+      </p>
       <p className="working" role="status">
         {busy ? `${STEPS[at].now}…` : ""}
       </p>

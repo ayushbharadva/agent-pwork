@@ -15,6 +15,8 @@ export type Status =
 export type Task = {
   id: number;
   filename: string;
+  insurer: string | null; // empty until the letter is read
+  policy_number: string | null;
   status: Status;
   step: string | null;
   error: string | null;
@@ -44,7 +46,7 @@ export type Proof = { document_id: number; filename: string; page: number | null
 
 export type Change = { field: string; text: string; old: Proof; new: Proof };
 
-export type TaskRow = Pick<Task, "id" | "filename" | "status">;
+export type TaskRow = Pick<Task, "id" | "filename" | "insurer" | "policy_number" | "status"> & { created_at: string };
 
 export type Field = {
   name: string;

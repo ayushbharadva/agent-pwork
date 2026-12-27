@@ -26,9 +26,9 @@ export function Account() {
 
   if (onLoginPage || !email) return null;
   return (
-    <span className="account">
-      <span>{error || email}</span>
-      <button className="link" onClick={leave}>Sign out</button>
-    </span>
+    <>
+      <span className="who" title={email}>{error || email}</span>
+      <button className="quiet" onClick={leave}>Sign out</button>
+    </>
   );
 }

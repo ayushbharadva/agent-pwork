@@ -24,7 +24,26 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="band">
+    <main className="entry">
+      <section className="example" aria-label="An example">
+        <div className="pair">
+          <div className="letter">
+            <span>Last year</span>
+            <b>₹7,800</b>
+            <i>20% discount</i>
+          </div>
+          <div className="letter new">
+            <span>This year</span>
+            <b>₹9,200</b>
+            <i>Discount: not applied</i>
+          </div>
+        </div>
+        <p className="big">The premium went up by ₹1,400, and the discount is gone.</p>
+        <p>
+          The agent reads both letters, shows what changed, and writes the email to your insurer. You approve every word
+          before it goes out.
+        </p>
+      </section>
       <form className="login" onSubmit={send}>
         <h1>{isNew ? "Create your account" : "Sign in"}</h1>
         <p className="lead">Only you can see your papers.</p>
@@ -43,7 +62,7 @@ export default function LoginPage() {
         />
         {isNew && <p className="hint" id="rule">At least 10 letters. A few words together are easy to remember.</p>}
         {error && <p className="error" role="alert">{error}</p>}
-        <button className="go" disabled={sending}>{isNew ? "Create account" : "Sign in"}</button>
+        <button className="go wide" disabled={sending}>{isNew ? "Create account" : "Sign in"}</button>
         <p className="hint">
           {isNew ? "Already have an account? " : "New here? "}
           <button type="button" className="link" onClick={() => (setIsNew(!isNew), setError(""))}>

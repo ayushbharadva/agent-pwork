@@ -2,9 +2,12 @@
 
 import { useId, useState, type DragEvent } from "react";
 import { upload, type Paper } from "@/lib/api";
+import { Sheets } from "./Sheets";
+
+type Props = { label: string; small?: boolean; onUploaded: (paper: Paper) => Promise<unknown> };
 
 /** Choose or drop one file. It is uploaded, and the parent decides what happens next. */
-export function Upload({ label, onUploaded }: { label: string; onUploaded: (paper: Paper) => Promise<unknown> }) {
+export function Upload({ label, small, onUploaded }: Props) {
   const id = useId();
   const [over, setOver] = useState(false);
   const [sending, setSending] = useState("");
@@ -32,13 +35,14 @@ export function Upload({ label, onUploaded }: { label: string; onUploaded: (pape
     <div>
       <label
         htmlFor={id}
-        className={over ? "drop over" : "drop"}
+        className={`drop${small ? " small" : ""}${over ? " over" : ""}${sending ? " sending" : ""}`}
         onDragOver={(event) => (event.preventDefault(), setOver(true))}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
       >
+        {!small && <Sheets />}
         <b>{sending ? `Uploading ${sending}…` : label}</b>
-        <span>Drop it here or click to choose. PDF, JPG or PNG, up to 10 MB.</span>
+        <span>Drop the file here, or click to choose it. PDF, JPG or PNG, up to 10 MB.</span>
         <input
           id={id}
           type="file"

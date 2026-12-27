@@ -21,23 +21,25 @@ export function Ask({ task, question, act }: Props) {
 
   if (question.field) {
     return (
-      <div className="box ask">
-        <h2>I am not sure about one or more facts</h2>
-        <p>Compare the marked ones with the paper below. Correct them if they are wrong.</p>
+      <div className="note you">
+        <h2>Please check the marked facts</h2>
+        <p>I am not sure about them. Compare them with the paper, and correct them if they are wrong.</p>
       </div>
     );
   }
   return (
-    <div className="box ask">
+    <div className="note you">
       <h2>{question.text}</h2>
-      {question.options.map((option) => (
-        <button key={option} onClick={() => answer(option)}>
-          {isPaper ? `${names[option] ?? "Paper"} (number ${option})` : option === "yes" ? "Yes" : option === "no" ? "No" : option}
-        </button>
-      ))}
-      {isPaper && (
-        <Upload label="Upload last year's paper" onUploaded={(paper) => answer(String(paper.id))} />
+      {question.options.length > 0 && (
+        <div className="row">
+          {question.options.map((option) => (
+            <button key={option} onClick={() => answer(option)}>
+              {isPaper ? `${names[option] ?? "Paper"} (number ${option})` : option === "yes" ? "Yes" : option === "no" ? "No" : option}
+            </button>
+          ))}
+        </div>
       )}
+      {isPaper && <Upload small label="Upload last year's paper" onUploaded={(paper) => answer(String(paper.id))} />}
     </div>
   );
 }

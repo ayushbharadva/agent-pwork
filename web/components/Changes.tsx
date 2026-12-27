@@ -1,4 +1,5 @@
 import type { Change, Proof } from "@/lib/api";
+import { Icon } from "./Icon";
 
 const NAMES: Record<string, string> = { premium: "Premium", discount_percent: "Discount" };
 
@@ -10,23 +11,25 @@ export function Changes({ changes, onShow }: { changes: Change[]; onShow: (proof
     <button className="proof" onClick={() => onShow(proof)}>
       <span>{when}</span>
       <b>{proof.value}</b>
-      <u>
-        {proof.filename}
-        {proof.page && `, page ${proof.page}`}
-      </u>
+      <u>{proof.page ? `See page ${proof.page}` : "See the paper"}</u>
     </button>
   );
   return (
-    <div className="changes">
+    <section className="changes">
       <h2>What changed</h2>
-      {changes.map((change) => (
-        <article key={change.field}>
-          <h3>{NAMES[change.field] ?? change.field}</h3>
-          {source("Last year", change.old)}
-          {source("Now", change.new)}
-          <p>{change.text}.</p>
-        </article>
-      ))}
-    </div>
+      <div className="card">
+        {changes.map((change) => (
+          <article key={change.field}>
+            <h3>{NAMES[change.field] ?? change.field}</h3>
+            <div className="values">
+              {source("Last year", change.old)}
+              <Icon name="to" />
+              {source("This year", change.new)}
+            </div>
+            <p>{change.text}.</p>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

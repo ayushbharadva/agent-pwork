@@ -3,21 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Icon } from "@/components/Icon";
+import { needsYou, StatusPill } from "@/components/StatusPill";
 import { Upload } from "@/components/Upload";
-import { listTasks, startTask, type Status, type TaskRow } from "@/lib/api";
+import { listTasks, startTask, type TaskRow } from "@/lib/api";
 
-const STATUS: Record<Status, string> = {
-  working: "Working on it",
-  failed: "Stopped by an error",
-  waiting_for_answer: "Has a question for you",
-  waiting_for_approval: "Waiting for your approval",
-  waiting_for_reply: "Sent, waiting for a reply",
-  replied: "Your insurer replied",
-  closed: "Closed",
-  rejected: "Rejected",
-  nothing_to_do: "Nothing to do",
-  blocked: "Blocked",
-};
+const day = (time: string) => new Date(time).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 export default function Home() {
   const router = useRouter();
@@ -30,56 +21,72 @@ export default function Home() {
     listTasks().then(setTasks, (problem: Error) => setError(problem.message));
   }, []);
 
+  const yours = tasks?.filter((task) => needsYou(task.status)) ?? [];
+  const others = tasks?.filter((task) => !needsYou(task.status)) ?? [];
+
   return (
-    <main>
-      <header className="band field">
-        <div className="in start">
-          <div>
-            <h1>Got a renewal letter?</h1>
-            <p className="lead">
-              The agent compares it with last year&apos;s policy and writes the email to your insurer. Nothing goes out
-              without your approval.
-            </p>
-            <label className="input" htmlFor="name">
-              Your name, for the end of the email
-              <input
-                id="name"
-                value={name}
-                maxLength={100}
-                autoComplete="name"
-                onChange={(event) => {
-                  setName(event.target.value);
-                  localStorage.setItem("name", event.target.value);
-                }}
-              />
-            </label>
-          </div>
-          <Upload
-            label="Upload the renewal letter"
-            onUploaded={async (paper) => {
-              const task = await startTask(paper.id, name.trim());
-              router.push(`/tasks/${task.id}`);
-            }}
-          />
+    <main className="in">
+      <section className="start">
+        <div>
+          <h1>Got a renewal letter?</h1>
+          <p className="lead">
+            The agent compares it with last year&apos;s policy and writes the email to your insurer. Nothing goes out
+            without your approval.
+          </p>
+          <label className="input" htmlFor="name">
+            Your name
+            <input
+              id="name"
+              value={name}
+              maxLength={100}
+              autoComplete="name"
+              aria-describedby="name-hint"
+              onChange={(event) => {
+                setName(event.target.value);
+                localStorage.setItem("name", event.target.value);
+              }}
+            />
+          </label>
+          <p className="hint" id="name-hint">It goes at the end of the email.</p>
         </div>
-      </header>
-      <section className="band">
-        <div className="in">
-          <h2>Your letters</h2>
-          {error && <p className="error" role="alert">{error}</p>}
-          {tasks?.length === 0 && <p className="lead">No letters yet. Your first one will show up here.</p>}
-          <ul className="letters">
-            {tasks?.map((task) => (
-              <li key={task.id}>
-                <Link href={`/tasks/${task.id}`}>
-                  <b>{task.filename}</b>
-                  <span className={task.status}>{STATUS[task.status]}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Upload
+          label="Upload the renewal letter"
+          onUploaded={async (paper) => {
+            const task = await startTask(paper.id, name.trim());
+            router.push(`/tasks/${task.id}`);
+          }}
+        />
       </section>
+      {error && <p className="error" role="alert">{error}</p>}
+      {yours.length > 0 && <Letters title="Needs you" tasks={yours} />}
+      {others.length > 0 && <Letters title={yours.length ? "Other letters" : "Your letters"} tasks={others} />}
+      {tasks?.length === 0 && <p className="empty">Your letters will show up here.</p>}
     </main>
+  );
+}
+
+function Letters({ title, tasks }: { title: string; tasks: TaskRow[] }) {
+  return (
+    <section className="letters">
+      <h2>{title}</h2>
+      <ul className="card">
+        {tasks.map((task) => (
+          <li key={task.id}>
+            <Link href={`/tasks/${task.id}`}>
+              <Icon name="file" />
+              <span className="what">
+                <b>{task.insurer ?? task.filename}</b>
+                <span>
+                  {task.policy_number && <>Policy {task.policy_number} · </>}
+                  {day(task.created_at)}
+                </span>
+              </span>
+              <StatusPill status={task.status} />
+              <Icon name="next" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
