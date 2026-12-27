@@ -1,10 +1,14 @@
 """Sending: only approved emails, to the approved address."""
 
+import os
+import signal
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import pytest
 
+from app import tool_client
 from app.mailbox import MailError, Reply
 from app.tool_client import SERVER, ToolError, call_tool
 from tests.conftest import TEST_URL
@@ -91,6 +95,44 @@ def test_the_real_tool_server_starts_and_never_gets_the_sarvam_key(sessions, mon
     with pytest.raises(ToolError, match="no approval 1"):
         call_tool("send_email", server=server, approval_id=1)
     assert "SARVAM_API_KEY" not in SERVER.env
+
+
+def running_servers() -> list[int]:
+    found = subprocess.run(["pgrep", "-P", str(os.getpid()), "-f", "app.tool_server"], capture_output=True, text=True)
+    return [int(pid) for pid in found.stdout.split()]
+
+
+@pytest.fixture
+def kept_server(sessions, monkeypatch):
+    """The worker's way: one tool server that keeps running. Here it uses the test database."""
+    env = {**SERVER.env, "DATABASE_URL": TEST_URL.render_as_string(hide_password=False)}
+    monkeypatch.setattr(tool_client, "SERVER", SERVER.model_copy(update={"env": env}))
+    yield
+    tool_client.disconnect()
+    assert running_servers() == []
+
+
+def use_a_tool(_=None):
+    with pytest.raises(ToolError, match="no approval 1"):
+        call_tool("send_email", approval_id=1)
+
+
+def test_many_calls_share_one_tool_server(kept_server):
+    use_a_tool()
+    first = running_servers()
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(use_a_tool, range(8)))
+    assert len(first) == 1
+    assert running_servers() == first
+
+
+def test_a_new_tool_server_starts_when_the_old_one_dies(kept_server):
+    use_a_tool()
+    (old,) = running_servers()
+    os.kill(old, signal.SIGKILL)
+    use_a_tool()
+    (new,) = running_servers()
+    assert new != old
 
 
 def test_a_reminder_starts_when_the_email_was_sent_and_is_set_once(drafted, call):

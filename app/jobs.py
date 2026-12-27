@@ -11,6 +11,7 @@ from pathlib import Path
 from tempfile import gettempdir
 
 from celery import Celery
+from celery.signals import worker_ready
 from langgraph.graph.state import CompiledStateGraph
 from sqlalchemy import Select, func, select
 
@@ -19,7 +20,7 @@ from app.db import get_sessions
 from app.embedder import get_embedder
 from app.models import Approval, FollowUp, Task
 from app.sarvam import get_client
-from app.tool_client import ToolError, call_tool
+from app.tool_client import ToolError, call_tool, connect
 
 celery = Celery("agent-pwork", broker=config.REDIS_URL)
 celery.conf.update(
@@ -38,6 +39,12 @@ celery.conf.update(
 # for 3 days would look like a dead one, and Redis would give it out again and again.
 celery.conf.beat_schedule = {"look for due reminders": {"task": "app.jobs.start_follow_ups", "schedule": 60}}
 celery.conf.beat_schedule_filename = str(Path(gettempdir()) / "agent-pwork-timer")
+
+
+@worker_ready.connect
+def start_tool_server(**_) -> None:
+    """Start it before the first email, so nobody has to wait for it. If this fails, the first email tries again."""
+    connect()
 
 
 @celery.task

@@ -1,6 +1,6 @@
 """The tool server: the only part that can send emails. It speaks MCP, a standard way to offer tools to an agent.
 
-The worker starts it when it needs a tool, and talks to it through stdin and stdout. So there is no open port
+The worker starts it once and keeps it running, and talks to it through stdin and stdout. So there is no open port
 that another program or a website could use to send emails. It never gets the Sarvam key.
 """
 
