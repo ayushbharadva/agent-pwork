@@ -1,6 +1,7 @@
 # Start the whole app:   docker compose up -d --wait --build     then open http://127.0.0.1:3000
 # Only the helpers:      docker compose up -d --wait db redis mail     (when you work on the code)
 # Stop:                  docker compose down     (your data is kept. With -v it is DELETED)
+# On the public server:  server/deploy.sh adds server/docker-compose.yml to this file
 
 # Shared by the three containers that run our Python code.
 x-python: &python
@@ -8,7 +9,7 @@ x-python: &python
   build: .                                 # the recipe is in ./Dockerfile
   environment: &settings
     # Inside Docker, a container finds another one by its name: "db", "redis", "mail".
-    DATABASE_URL: postgresql+psycopg://pwork:pwork@db:5432/pwork
+    DATABASE_URL: postgresql+psycopg://pwork:${DB_PASSWORD:-pwork}@db:5432/pwork
     REDIS_URL: redis://redis:6379/0
     MAIL_HOST: mail
     MAIL_API: http://mail:8025/api/v1
@@ -79,9 +80,9 @@ services:
   db:
     image: pgvector/pgvector:pg18          # PostgreSQL plus vector search, which we need in Phase 4
     container_name: agent-pwork-db
-    environment:                           # only for your own computer, so a simple password is fine
+    environment:                           # at home a simple password is fine. The server has its own
       POSTGRES_USER: pwork
-      POSTGRES_PASSWORD: pwork
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-pwork}
       POSTGRES_DB: pwork
     ports:
       - "127.0.0.1:5433:5432"              # 5433, because job-search-api already uses 5432

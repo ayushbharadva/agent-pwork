@@ -1,0 +1,53 @@
+#!/bin/bash
+# Puts the app on the public server. Run it again after every change: it only updates what is different.
+# Before: aws login
+#
+#   uv run --env-file .env server/deploy.sh              the link is made from the address of the machine
+#   SITE=my-domain.in uv run --env-file .env server/deploy.sh      with your own domain
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export AWS_REGION=${AWS_REGION:-ap-south-1}   # Mumbai
+: "${SARVAM_API_KEY:?is missing. Run with: uv run --env-file .env server/deploy.sh}"
+[ -z "$(git status --porcelain)" ] || { echo "Commit your changes first, so we always know what is on the server."; exit 1; }
+
+key=~/.ssh/agent-pwork
+[ -f $key ] || ssh-keygen -q -t ed25519 -N "" -C agent-pwork -f $key
+
+echo "1. The machine, its address and the place for papers"
+settings=("PublicKey=$(cat $key.pub)" "MyAddress=$(curl -sSf https://checkip.amazonaws.com)/32")
+if ! aws cloudformation describe-stacks --stack-name agent-pwork >/dev/null 2>&1; then   # only the first time
+  settings+=("ImageId=$(aws ssm get-parameter --query Parameter.Value --output text \
+    --name /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id)")
+fi
+aws cloudformation deploy --stack-name agent-pwork --template-file server/aws.yml \
+  --capabilities CAPABILITY_IAM --no-fail-on-empty-changeset --parameter-overrides "${settings[@]}"
+output() { aws cloudformation describe-stacks --stack-name agent-pwork --output text \
+  --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue"; }
+address=$(output Address)
+SITE=${SITE:-${address//./-}.sslip.io}        # sslip.io: 1-2-3-4.sslip.io always leads to 1.2.3.4
+
+on_server() { ssh -i $key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "ubuntu@$address" "$@"; }
+for _ in $(seq 40); do on_server true 2>/dev/null && break; sleep 5; done   # a new machine needs a minute
+on_server 'cloud-init status --wait >/dev/null; docker --version'
+
+echo "2. Build here, and copy the finished images. The server is too small to build"
+docker compose build --quiet
+docker save agent-pwork-python agent-pwork-web | gzip -1 | on_server 'gunzip | docker load'
+
+echo "3. The settings. The server makes its own database password, once"
+git archive HEAD docker-compose.yml server | on_server 'mkdir -p app && tar x -C app'
+on_server 'umask 077; cd app; [ -f password.env ] || echo "DB_PASSWORD=$(openssl rand -hex 24)" > password.env; cat > .env' <<EOF
+SITE=$SITE
+S3_BUCKET=$(output Papers)
+AWS_REGION=$AWS_REGION
+SARVAM_API_KEY=$SARVAM_API_KEY
+EOF
+
+echo "4. Start"
+on_server 'cd app && docker compose --env-file .env --env-file password.env -f docker-compose.yml -f server/docker-compose.yml \
+  up -d --wait --no-build --quiet-pull && docker image prune -f >/dev/null'
+for _ in $(seq 40); do   # the certificate takes a moment
+  curl -sSf -o /dev/null "https://$SITE/login" 2>/dev/null && { echo "Ready: https://$SITE"; exit 0; }
+  sleep 3
+done
+echo "The app runs, but https://$SITE does not answer. Look at: docker logs agent-pwork-https"; exit 1

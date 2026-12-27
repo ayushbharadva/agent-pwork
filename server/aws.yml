@@ -1,0 +1,77 @@
+# Everything we rent at Amazon, in one list. AWS CloudFormation reads it and creates the parts.
+# server/deploy.sh uses this file. To remove everything: see "Stop paying" in explain/13-deploy.md.
+AWSTemplateFormatVersion: "2010-09-09"
+Description: agent-pwork - one machine, one address, and one place for the papers
+
+Parameters:
+  ImageId: {Type: AWS::EC2::Image::Id, Description: The Ubuntu to start with. Do not change it later - AWS would make a new and empty machine}
+  PublicKey: {Type: String, Description: The public half of the key that opens the machine}
+  MyAddress: {Type: String, Description: Your own internet address. Only from there the machine can be managed}
+
+Resources:
+  Papers:                                  # the file storage
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain                 # removing the list does not remove the papers
+    UpdateReplacePolicy: Retain
+    Properties:
+      PublicAccessBlockConfiguration:      # never public, also not by mistake
+        {BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true}
+
+  MachineRole:                             # what the machine may do. So no secret key is needed on it
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement: [{Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: sts:AssumeRole}]
+      Policies:
+        - PolicyName: papers
+          PolicyDocument:
+            Statement:
+              - {Effect: Allow, Action: [s3:GetObject, s3:PutObject, s3:DeleteObject], Resource: !Sub "${Papers.Arn}/*"}
+  MachineProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref MachineRole]}
+
+  Doors:                                   # the firewall. Everything that is not listed is closed
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Web for everybody, managing only from one address
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 22, ToPort: 22, CidrIp: !Ref MyAddress}
+
+  Key:
+    Type: AWS::EC2::KeyPair
+    Properties: {KeyName: agent-pwork, PublicKeyMaterial: !Ref PublicKey}
+
+  Machine:
+    Type: AWS::EC2::Instance
+    Properties:
+      InstanceType: t4g.small              # 2 GB of memory. The app needs about 0.5 GB
+      ImageId: !Ref ImageId
+      KeyName: !Ref Key
+      IamInstanceProfile: !Ref MachineProfile
+      SecurityGroupIds: [!Ref Doors]
+      CreditSpecification: {CPUCredits: standard}   # never pay extra when the machine is busy. It gets slower instead
+      MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 2}   # 2: containers may use the role too
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs: {VolumeSize: 20, VolumeType: gp3, Encrypted: true}
+      Tags: [{Key: Name, Value: agent-pwork}]
+      UserData:                            # runs once, at the first start. Do not change it later
+        Fn::Base64: |
+          #!/bin/bash
+          set -e
+          fallocate -l 2G /swap && chmod 600 /swap && mkswap /swap && swapon /swap
+          echo '/swap none swap sw 0 0' >> /etc/fstab
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-v2
+          usermod -aG docker ubuntu
+
+  Address:                                 # stays the same after a restart, so the link never changes
+    Type: AWS::EC2::EIP
+    Properties: {InstanceId: !Ref Machine}
+
+Outputs:
+  Address: {Value: !Ref Address}
+  Papers: {Value: !Ref Papers}

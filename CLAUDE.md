@@ -57,7 +57,8 @@ How to write these notes:
 - A job holds only a task number. Save everything in PostgreSQL before you call the queue, and give the row lock back first.
 - Emails go out only through `send_email(approval_id)` in `app/actions.py`. Never give a tool free text or an address.
 - Emails go only to Mailpit. "Send once" asks Mailpit whether it already has the email, so a real mail service needs its own way (Phase 9).
-- There is no HTTPS yet, so everything must stay on 127.0.0.1. A public server needs `HTTPS_ONLY=1`, another database password, and a limit on what each person may spend. The web app passes `/api/*` on to the API.
+- At home there is no HTTPS, so everything must stay on 127.0.0.1. The public server gets its own settings from `server/docker-compose.yml`: HTTPS, S3, limits and its own database password. The web app passes `/api/*` on to the API.
+- `server/aws.yml`: never change `ImageId` or `UserData` after the first deploy. AWS may replace the machine, and its database would be gone.
 - The web app only shows and sends. Keep every rule and check in Python.
 - Changing the shape of `State` breaks tasks that are paused. Finish them first, or read both shapes.
 - Colours only through the names at the top of `web/app/globals.css`, each with a light and a dark value. Never write a colour in a component.

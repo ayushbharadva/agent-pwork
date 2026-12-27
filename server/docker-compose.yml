@@ -1,0 +1,60 @@
+# What is different on the public server. Docker reads ../docker-compose.yml first, and then this file on top.
+# You do not start this by hand: server/deploy.sh does it.
+
+x-always: &always
+  restart: unless-stopped                  # start again after a crash, and after the machine restarts
+  logging:                                 # keep only the newest 30 MB of messages, or the disk gets full
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+
+x-papers: &papers                          # papers live in S3. The folder in the container only holds copies
+  S3_BUCKET: ${S3_BUCKET}
+  AWS_DEFAULT_REGION: ${AWS_REGION}
+  UPLOAD_DIR: /tmp/papers
+  MAX_PAGES: 5
+  LANGFUSE_URL: ""
+
+services:
+  https:                                   # the only door to the internet. It gets the certificate by itself
+    <<: *always
+    image: caddy:2-alpine
+    container_name: agent-pwork-https
+    environment:
+      SITE: ${SITE}
+    ports:
+      - "80:80"                            # only sends you on to HTTPS
+      - "443:443"
+    volumes:
+      - ./server/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data                 # keep them: only a few new ones are allowed per week
+    depends_on:
+      web: {condition: service_healthy}
+
+  tables:
+    environment: *papers
+    volumes: !reset []
+
+  api:
+    <<: *always
+    environment:
+      <<: *papers
+      HTTPS_ONLY: 1
+      # In 24 hours: for one person, and for everybody together. This protects the Sarvam credit.
+      PAPERS_EACH: 6
+      PAPERS_ALL: 30
+      REQUESTS_EACH: 30
+      REQUESTS_ALL: 150
+    volumes: !reset []
+
+  worker:
+    <<: *always
+    environment: *papers
+    volumes: !reset []
+
+  web: *always
+  db: *always
+  redis: *always
+  mail: *always
+
+volumes:
+  certificates:

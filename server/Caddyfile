@@ -1,0 +1,17 @@
+# The front door. Caddy gets the HTTPS certificate for this address, renews it, and passes every visitor on to the web app.
+{$SITE} {
+	encode
+	request_body {
+		max_size 11MB
+	}
+	header {
+		# The browser must always use HTTPS here, and no other website may show our pages inside its own.
+		Strict-Transport-Security "max-age=31536000"
+		X-Frame-Options DENY
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		-Server
+		-X-Powered-By
+	}
+	reverse_proxy web:3000
+}
