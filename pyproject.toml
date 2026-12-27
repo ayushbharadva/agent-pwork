@@ -5,6 +5,7 @@ description = "Reads a paper, compares it with your older one, and drafts the em
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14",
+    "argon2-cffi>=25.1",
     "celery[redis]>=5.7.0",
     "fastapi>=0.115",
     "langfuse>=5.3",

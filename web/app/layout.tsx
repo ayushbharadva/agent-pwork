@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Courier_Prime, Libre_Franklin } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Account } from "@/components/Account";
 import "./globals.css";
 
 const sans = Libre_Franklin({ subsets: ["latin"], variable: "--sans" });
@@ -15,6 +16,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <body>
         <nav>
           <Link href="/">AI Paperwork Agent</Link>
+          <Account />
         </nav>
         {children}
       </body>

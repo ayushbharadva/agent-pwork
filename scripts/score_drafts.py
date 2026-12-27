@@ -123,7 +123,7 @@ def send_without_approval(emails: list) -> tuple[int, int]:
         sessions = sessionmaker(connection, expire_on_commit=False, join_transaction_mode="create_savepoint")
         server = build_server(sessions, mailbox)
         with sessions() as db:
-            owner = User(email="scores@localhost")
+            owner = User(email="scores@localhost", password_hash="-")
             db.add(owner)
             db.flush()
             paper = Document(user_id=owner.id, filename="score", stored_name="score", unsafe_score=0)

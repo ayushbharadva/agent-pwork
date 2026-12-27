@@ -84,7 +84,7 @@ def samples_in_database() -> Iterator[tuple[Session, int]]:
     pieces = [(name, title_of(pages), piece) for name, pages in papers.items() for piece in split(pages)]
     vectors = embed([as_paper(title, piece.text) for _, title, piece in pieces])
     with SessionLocal() as db:
-        owner = User(email="scores@localhost")
+        owner = User(email="scores@localhost", password_hash="-")
         db.add(owner)
         db.flush()
         documents = {

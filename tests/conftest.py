@@ -11,6 +11,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 
 from app import config
+from app.accounts import start_login
 from app.agent import Tools, build, open_saver
 from app.db import get_db, get_sessions
 from app.embedder import get_embedder
@@ -58,8 +59,9 @@ def sessions(test_engine, saver):
     with test_engine.begin() as connection:
         connection.execute(text("TRUNCATE documents RESTART IDENTITY CASCADE"))
         connection.execute(text("TRUNCATE agent.checkpoints, agent.checkpoint_blobs, agent.checkpoint_writes"))
-        connection.execute(text("DELETE FROM users WHERE id > 1"))
-        connection.execute(text("INSERT INTO users (id, email) VALUES (2, 'someone@else')"))
+        connection.execute(text("DELETE FROM users"))
+        people = "(1, 'me@example.com', '-'), (2, 'someone@else.com', '-')"
+        connection.execute(text(f"INSERT INTO users (id, email, password_hash) VALUES {people}"))
         connection.execute(text("SELECT setval(pg_get_serial_sequence('users', 'id'), 2)"))
     return sessionmaker(test_engine, expire_on_commit=False)
 
@@ -101,4 +103,7 @@ def api(sessions, saver, sarvam, call, monkeypatch, tmp_path):
     monkeypatch.setitem(app.dependency_overrides, get_queue, lambda: lambda task_id: work(task_id, build(saver), tools))
     monkeypatch.setitem(app.dependency_overrides, get_client, lambda: sarvam)
     monkeypatch.setitem(app.dependency_overrides, get_embedder, lambda: fake_embed)
-    return TestClient(app)
+    client = TestClient(app)
+    with sessions() as db:
+        client.cookies.set("login", start_login(db, 1))  # signed in as user 1
+    return client

@@ -1,0 +1,56 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { register, signIn } from "@/lib/api";
+
+/** One form for both: sign in, or make an account. */
+export default function LoginPage() {
+  const [isNew, setIsNew] = useState(false);
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function send(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSending(true);
+    setError("");
+    try {
+      await (isNew ? register : signIn)(String(form.get("email")).trim(), String(form.get("password")));
+      window.location.assign("/"); // a full load, so nothing of another person stays on the page
+    } catch (problem) {
+      setError((problem as Error).message);
+      setSending(false);
+    }
+  }
+
+  return (
+    <main className="band">
+      <form className="login" onSubmit={send}>
+        <h1>{isNew ? "Create your account" : "Sign in"}</h1>
+        <p className="lead">Only you can see your papers.</p>
+        <label htmlFor="email">Email</label>
+        <input id="email" name="email" type="email" required maxLength={254} autoComplete="username" />
+        <label htmlFor="password">Password</label>
+        <input
+          id="password"
+          name="password"
+          type="password"
+          required
+          minLength={isNew ? 10 : undefined}
+          maxLength={128}
+          autoComplete={isNew ? "new-password" : "current-password"}
+          aria-describedby={isNew ? "rule" : undefined}
+        />
+        {isNew && <p className="hint" id="rule">At least 10 letters. A few words together are easy to remember.</p>}
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="go" disabled={sending}>{isNew ? "Create account" : "Sign in"}</button>
+        <p className="hint">
+          {isNew ? "Already have an account? " : "New here? "}
+          <button type="button" className="link" onClick={() => (setIsNew(!isNew), setError(""))}>
+            {isNew ? "Sign in" : "Create an account"}
+          </button>
+        </p>
+      </form>
+    </main>
+  );
+}

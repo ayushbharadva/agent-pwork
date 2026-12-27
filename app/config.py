@@ -20,4 +20,7 @@ LANGFUSE_SECRET_KEY = os.environ.get("LANGFUSE_SECRET_KEY", "sk-lf-agent-pwork-l
 # When to look for a reply. Use 1 to try it quickly.
 FOLLOW_UP_MINUTES = int(os.environ.get("FOLLOW_UP_MINUTES", 3 * 24 * 60))
 
+# With "1" the browser sends the login cookie only over HTTPS. Must be "1" on a public server.
+HTTPS_ONLY = os.environ.get("HTTPS_ONLY", "0") == "1"
+
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "uploads"))

@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFile
+from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from kombu.exceptions import OperationalError
 from langgraph.graph.state import CompiledStateGraph
@@ -22,14 +22,14 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import agent, config, jobs, pages, papers, storage
+from app import accounts, agent, config, jobs, pages, papers, storage
 from app.answerer import answer_question
 from app.comparer import compare, percent, rupees
 from app.db import get_db, get_sessions
 from app.drafter import Email, draft_email
 from app.embedder import Embed, as_question, get_embedder
 from app.mailbox import Reply
-from app.models import Chunk, Document, Task
+from app.models import Chunk, Document, Task, User
 from app.sarvam import get_client
 from app.search import search
 
@@ -48,11 +48,22 @@ Sarvam = Annotated[SarvamAI, Depends(get_client)]
 Embedder = Annotated[Embed, Depends(get_embedder)]
 
 
-def current_user() -> int:
-    """The one local user. Phase 9 replaces this with a real login."""
-    return 1
+def signed_in(db: Database, login: Annotated[str | None, Cookie()] = None) -> User:
+    """Who is asking? The browser sends the cookie with every request."""
+    user = accounts.who_is(db, login) if login else None
+    if user is None:
+        raise HTTPException(401, "Please sign in.")
+    return user
 
 
+Me = Annotated[User, Depends(signed_in)]
+
+
+def current_user(user: Me) -> int:
+    return user.id
+
+
+# Every function with an Owner works only for somebody who is signed in, and only with their papers.
 Owner = Annotated[int, Depends(current_user)]
 
 
@@ -70,6 +81,20 @@ Sessions = Annotated[Callable[[], Session], Depends(get_sessions)]
 
 # Everything that can go wrong while we talk to Sarvam. DraftError and AnswerError are RuntimeErrors.
 SARVAM_ERRORS = (ApiError, httpx.HTTPError, RuntimeError, TimeoutError)
+
+
+class SignUpIn(BaseModel):
+    email: str = Field(pattern=f"^{papers.EMAIL_ADDRESS}$", max_length=254)
+    password: str = Field(min_length=10, max_length=128)
+
+
+class SignInIn(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=128)
+
+
+class MeOut(BaseModel):
+    email: str
 
 
 class TaskIn(BaseModel):
@@ -216,6 +241,41 @@ class AnswerOut(BaseModel):
     sources: list[Source]  # empty when the answer was not found
 
 
+@app.post("/register", status_code=201)
+def register(new: SignUpIn, response: Response, db: Database) -> MeOut:
+    """Make an account. You are signed in at once."""
+    try:
+        user = accounts.sign_up(db, new.email, new.password)
+    except accounts.EmailTaken as error:
+        raise HTTPException(409, str(error)) from None
+    return give_cookie(response, db, user)
+
+
+@app.post("/login")
+def sign_in(who: SignInIn, response: Response, db: Database) -> MeOut:
+    try:
+        user = accounts.sign_in(db, who.email, who.password)
+    except accounts.WrongLogin as error:
+        raise HTTPException(401, str(error)) from None
+    except accounts.TooManyTries as error:
+        raise HTTPException(429, str(error)) from None
+    return give_cookie(response, db, user)
+
+
+@app.post("/logout")
+def sign_out(response: Response, db: Database, login: Annotated[str | None, Cookie()] = None) -> dict[str, bool]:
+    """The token stops working at once, also if somebody copied it."""
+    if login:
+        accounts.end_login(db, login)
+    response.delete_cookie("login")
+    return {"signed_out": True}
+
+
+@app.get("/me")
+def me(user: Me) -> MeOut:
+    return MeOut(email=user.email)
+
+
 @app.post("/documents", status_code=201)
 def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
     """Upload a policy or a renewal letter."""
@@ -252,7 +312,8 @@ def get_page(document_id: int, number: int, db: Database, owner: Owner) -> Respo
     except pages.NoSuchPage as error:
         raise HTTPException(404, str(error)) from None
     # nosniff: the browser must treat it as a picture and nothing else. private: only your browser may keep it.
-    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600"}
+    # Vary: after somebody else signs in, the browser must ask us again and not show the kept picture.
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=3600", "Vary": "Cookie"}
     return Response(content, media_type=media_type, headers=headers)
 
 
@@ -381,6 +442,18 @@ def decide(task_id: int, reply: DecisionIn, db: Database, owner: Owner, graph: G
     task = find_task(db, owner, task_id, lock=True)
     agent.decide(graph, task_id, reply.draft_version, {"decision": reply.decision})
     return hand_over(db, task, graph, queue)
+
+
+def give_cookie(response: Response, db: Session, user: User) -> MeOut:
+    response.set_cookie(
+        "login",
+        accounts.start_login(db, user.id),
+        max_age=int(accounts.STAY_SIGNED_IN.total_seconds()),
+        httponly=True,  # no JavaScript can read it, so a trick script on the page cannot steal it
+        samesite="strict",  # other websites cannot make your browser use it
+        secure=config.HTTPS_ONLY,
+    )
+    return MeOut(email=user.email)
 
 
 def hand_over(
