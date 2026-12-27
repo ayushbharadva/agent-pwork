@@ -6,13 +6,15 @@ Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon,
 
 [![Tests](https://github.com/ayushbharadva/agent-pwork/actions/workflows/tests.yml/badge.svg)](https://github.com/ayushbharadva/agent-pwork/actions/workflows/tests.yml)
 
-**[Watch the demo](docs/demo.mp4)**: one real run, from the letter to the sent email. Only the waiting is sped up.
+![Demo: upload the letter, check one fact, see what changed, approve the email](docs/demo.gif)
 
-![The agent shows that the premium went up by ₹1,400 and that the 20% discount is missing](docs/changes.png)
+One real run, from the letter to the sent email. Only the waiting is sped up. You can also [download it as a sharper video](https://github.com/ayushbharadva/agent-pwork/raw/main/docs/demo.mp4).
 
 ## The problem
 
 Most people renew without checking. In our example, the letter asks for **₹9,200**. Last year it was **₹7,800**, and a **20% no-claim discount** has silently disappeared. Finding that means digging out the old policy, comparing the two, and writing an email. So it gets put off until the policy ends.
+
+![The agent shows that the premium went up by ₹1,400 and that the 20% discount is missing](docs/changes.png)
 
 The agent does those three jobs. You check, and press one button.
 
