@@ -85,7 +85,7 @@ services:
       POSTGRES_PASSWORD: ${DB_PASSWORD:-pwork}
       POSTGRES_DB: pwork
     ports:
-      - "127.0.0.1:5433:5432"              # 5433, because job-search-api already uses 5432
+      - "127.0.0.1:5433:5432"              # 5433, because 5432 is often in use already
     volumes:
       - pgdata:/var/lib/postgresql         # the data lives here, so it survives a restart
     healthcheck:

@@ -4,7 +4,7 @@ Reads an old policy and its renewal, finds what changed, and drafts an email to 
 Plan, phases and progress: `PLAN.md`.
 
 ## Always keep `explain/` up to date
-`explain/` holds Ayush's private notes on how the project works. It is in `.gitignore`: never commit it.
+`explain/` holds private notes on how the project works. It is in `.gitignore`: never commit it.
 
 **Every time you change the project, update `explain/` in the same turn, before you finish.**
 - Update the note for the part you changed: the flow, which part talks to which, and the reason for the choice.
@@ -22,7 +22,7 @@ How to write these notes:
 - Go step by step through `PLAN.md`. Do only the steps asked for, then stop.
 - For each step: build it, run it, commit and push, and tick the phase in `PLAN.md` when it is done.
 - Python does the maths and the checks. AI only reads papers and writes text.
-- Nothing is ever sent without Ayush's approval.
+- Nothing is ever sent without the approval of the user.
 
 ## Secrets
 - The Sarvam key is in `.env`. Never read, print or commit it. Run with `uv run --env-file .env ...`.
@@ -49,7 +49,7 @@ How to write these notes:
 - LangGraph makes its own tables in the `agent` schema. Alembic does not touch them.
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
-- The database uses port 5433. Port 5432 belongs to `job-search-api`: do not touch its container.
+- The database uses port 5433. Port 5432 belongs to another project on this computer: do not touch its container.
 - A new API function needs `owner: Owner`, or `owner: Spender` when it uses AI, so the daily limits in `app/limits.py` count it. `tests/test_accounts.py` tries every address without a login.
 - Never show the output of `docker compose config` or `docker inspect`: it contains the Sarvam key. Use `config --quiet`.
 - `.dockerignore` lists what may go into the image. A new folder that the app needs must be added there and in `Dockerfile`.

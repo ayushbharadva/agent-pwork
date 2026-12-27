@@ -131,23 +131,23 @@ sequenceDiagram
 
 | Part | Tool | Its job | Why this one | Added in |
 |---|---|---|---|---|
-| Language | Python 3.13, uv | Backend code and packages | You already use both | Phase 0 |
+| Language | Python 3.13, uv | Backend code and packages | Fast installs, and the same packages everywhere | Phase 0 |
 | Reading | Sarvam Document AI | Photo or PDF to named fields | Gives a confidence score and page location for each field | Phase 1 |
 | Data checks | Pydantic | Rejects wrongly shaped data | Bad AI output stops here | Phase 1 |
 | Writing | Sarvam 105B | Plans and writes emails | Built for Indian languages, supports structured output | Phase 2 |
-| Tests | pytest | Checks that each part works | You already use it | Phase 1 |
-| API | FastAPI | Connects the web app to the backend | You already know it from `job-search-api` | Phase 3 |
-| Database | PostgreSQL, SQLAlchemy, Alembic | Stores all data | Same setup as `job-search-api` | Phase 3 |
+| Tests | pytest | Checks that each part works | Simple, and the standard for Python | Phase 1 |
+| API | FastAPI | Connects the web app to the backend | Fast to build, and it checks every request | Phase 3 |
+| Database | PostgreSQL, SQLAlchemy, Alembic | Stores all data | One database for tables, vectors and agent state | Phase 3 |
 | Search | EmbeddingGemma 2, pgvector | Finds the right old paper | No separate vector database needed | Phase 4 |
 | Agent | LangGraph | Runs steps, pauses, continues | Saved state and a real pause for approval | Phase 5 |
 | Safety | Sarvam Prism | Answers yes or no with a probability | Code can apply a limit to a number | Phase 5 |
-| Web app | Next.js, TypeScript | The screens | You know React | Phase 6 |
+| Web app | Next.js, TypeScript | The screens | The most used way to build React apps | Phase 6 |
 | Jobs | Redis, Celery | Queue and timer | Slow work runs in the background | Phase 7 |
 | Actions | MCP | Email and reminder tools | A standard way for agents to call tools | Phase 7 |
 | Test inbox | Mailpit | Catches every email locally | A bug can never email a real company | Phase 7 |
 | Monitoring | Langfuse, on your own computer | Shows each prompt, answer and cost | You can see why an answer was wrong. The papers stay private | Phase 8 |
 | Automatic checks | GitHub Actions | Runs all tests on every push | Nobody can forget to run them | Phase 8 |
-| Going live | Docker, AWS | Package and release | Common in job descriptions | Phase 9 |
+| Going live | Docker, AWS | Package and release | The same app runs the same way everywhere | Phase 9 |
 
 **Sarvam prices, checked in December 2026, without GST**
 
@@ -390,7 +390,7 @@ Targets: fields read correctly 95%, right old paper in the top 5 90%, answers su
 
 ### Phase 9: Go live
 
-*Goal: a public link you can put on your resume.*
+*Goal: a public link that anyone can open.*
 
 | Step | What we do | Finished when |
 |---|---|---|
@@ -428,5 +428,5 @@ For each step: explain the idea with a diagram → build it → run it → commi
   - [x] 9.1 Login: another person gets 404 for your paper, its pages and its tasks
   - [x] 9.2 Containers: one command starts the whole app, also on an empty GitHub computer
   - [ ] 9.3 Deploy
-  - [ ] 9.4 README and demo
+  - [ ] 9.4 README and demo: README, scores and a first clip are ready. Missing: a stranger tries it on the public link
 - [ ] **Phase 10: Extras** (10.1, 10.2, 10.3)
