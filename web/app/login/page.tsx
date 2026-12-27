@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Icon } from "@/components/Icon";
 import { register, signIn } from "@/lib/api";
 
 /** One form for both: sign in, or make an account. */
@@ -36,6 +37,15 @@ export default function LoginPage() {
             <span>This year</span>
             <b>₹9,200</b>
             <i>Discount: not applied</i>
+          </div>
+          <div className="written">
+            <em>
+              <Icon name="check" />
+            </em>
+            <span>
+              <b>Email written</b>
+              Waiting for your approval
+            </span>
           </div>
         </div>
         <p className="big">The premium went up by ₹1,400, and the discount is gone.</p>

@@ -171,6 +171,8 @@ class TaskRow(BaseModel):
     insurer: str | None  # empty until the letter is read
     policy_number: str | None
     status: str
+    old_premium: str | None  # both are empty when the premium did not change
+    new_premium: str | None
     created_at: datetime
 
 
@@ -403,17 +405,23 @@ def start_task(request: TaskIn, db: Database, owner: Owner, graph: Graph, queue:
 def list_tasks(db: Database, owner: Owner, graph: Graph) -> list[TaskRow]:
     """Your 20 newest tasks."""
     tasks = db.scalars(select(Task).where(Task.user_id == owner).order_by(Task.id.desc()).limit(20))
-    return [
-        TaskRow(
-            id=task.id,
-            filename=task.document.filename,
-            insurer=fact(task.document, "insurer"),
-            policy_number=fact(task.document, "policy_number"),
-            status=show_status(task, graph),
-            created_at=task.created_at,
+    rows = []
+    for task in tasks:
+        changes = show_changes(db, task, agent.saved_state(graph, task.id))
+        premium = next((change for change in changes if change.field == "premium"), None)
+        rows.append(
+            TaskRow(
+                id=task.id,
+                filename=task.document.filename,
+                insurer=fact(task.document, "insurer"),
+                policy_number=fact(task.document, "policy_number"),
+                status=show_status(task, graph),
+                old_premium=premium and premium.old.value,
+                new_premium=premium and premium.new.value,
+                created_at=task.created_at,
+            )
         )
-        for task in tasks
-    ]
+    return rows
 
 
 @app.get("/tasks/{task_id}")

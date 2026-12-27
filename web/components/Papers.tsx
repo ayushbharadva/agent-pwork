@@ -25,12 +25,12 @@ export function usePapers(task: Task | null, busy: boolean): Record<number, Pape
 }
 
 /** The paper, with a switch between this year and last year. */
-export function Viewer({ task, paper, place, onPlace }: Shown) {
+export function Viewer({ task, paper, place, onPlace, busy }: Shown & { busy: boolean }) {
   const { new_document_id: newId, old_document_id: oldId } = task;
   return (
     <>
       {oldId ? (
-        <div className="tabs" role="group" aria-label="Which paper to show">
+        <div className="switch tabs" role="group" aria-label="Which paper to show" data-at={place.paperId === newId ? 0 : 1}>
           <button aria-pressed={place.paperId === newId} onClick={() => onPlace({ paperId: newId, page: 1 })}>
             This year&apos;s letter
           </button>
@@ -41,7 +41,14 @@ export function Viewer({ task, paper, place, onPlace }: Shown) {
       ) : (
         <h2>The letter</h2>
       )}
-      {paper && <PaperView paper={paper} page={place.page} onPage={(page) => onPlace({ ...place, page })} />}
+      {paper && (
+        <PaperView
+          paper={paper}
+          page={place.page}
+          reading={busy && place.paperId === newId && ["read", "check_safety"].includes(task.step ?? "read")}
+          onPage={(page) => onPlace({ ...place, page })}
+        />
+      )}
     </>
   );
 }

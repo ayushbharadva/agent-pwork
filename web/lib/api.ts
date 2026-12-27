@@ -46,7 +46,11 @@ export type Proof = { document_id: number; filename: string; page: number | null
 
 export type Change = { field: string; text: string; old: Proof; new: Proof };
 
-export type TaskRow = Pick<Task, "id" | "filename" | "insurer" | "policy_number" | "status"> & { created_at: string };
+export type TaskRow = Pick<Task, "id" | "filename" | "insurer" | "policy_number" | "status"> & {
+  old_premium: string | null; // both are empty when the premium did not change
+  new_premium: string | null;
+  created_at: string;
+};
 
 export type Field = {
   name: string;

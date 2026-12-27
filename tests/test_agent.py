@@ -61,6 +61,7 @@ def test_you_can_follow_the_steps_while_the_agent_works(api, sarvam, monkeypatch
     (row,) = api.get("/tasks").json()
     assert (row["filename"], row["status"]) == ("motor_new.pdf", "waiting_for_answer")
     assert (row["insurer"], row["policy_number"]) == ("Suraksha Motor Insurance", "MH-4471")
+    assert (row["old_premium"], row["new_premium"]) == ("₹7,800", "₹9,200")
 
 
 def test_after_an_error_only_the_failed_step_runs_again(api, sarvam, saver, monkeypatch):

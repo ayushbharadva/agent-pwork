@@ -14,8 +14,8 @@ const letter = Literata({ subsets: ["latin", "latin-ext"], variable: "--font-let
 export const metadata: Metadata = { title: "AI Paperwork Agent" };
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f4f6f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#121615" },
+    { media: "(prefers-color-scheme: light)", color: "#f1f6f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1315" },
   ],
 };
 

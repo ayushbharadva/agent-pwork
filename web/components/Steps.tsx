@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import type { Task } from "@/lib/api";
+import { Icon } from "./Icon";
 
 const STEPS = [
   { name: "read", label: "Read", now: "Reading the paper" },
@@ -15,13 +17,18 @@ const STEPS = [
 export function Steps({ task, busy }: { task: Task; busy: boolean }) {
   const at = position(task);
   const ended = ["replied", "closed", "rejected", "nothing_to_do", "blocked"].includes(task.status);
+  const problem = ["failed", "blocked"].includes(task.status) && !busy;
   return (
     <>
-      <ol className="steps">
+      <ol
+        className={`steps${busy ? " busy" : ""}${problem ? " problem" : ""}`}
+        style={{ "--at": at / (STEPS.length - 1) } as CSSProperties}
+      >
         {STEPS.map((step, index) => {
           const state = index < at || (ended && index === at) ? "done" : index === at ? "now" : "later";
           return (
-            <li key={step.name} className={state} aria-current={state === "now" ? "step" : undefined}>
+            <li key={step.name} className={`${state}${index === at ? " last" : ""}`} aria-current={index === at && !ended ? "step" : undefined}>
+              <i>{state === "done" && !(problem && index === at) ? <Icon name="check" /> : problem && index === at ? "!" : index + 1}</i>
               <span>{step.label}</span>
             </li>
           );

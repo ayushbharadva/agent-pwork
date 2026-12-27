@@ -42,17 +42,17 @@ export function Draft({ task, draft, version, busy, act }: Props) {
       <form className="draft" onSubmit={save}>
         <h2>Change the email</h2>
         <div className="card edit">
-        <label htmlFor="to">To</label>
-        <input id="to" type="email" value={email.to} required onChange={(event) => change({ to: event.target.value })} />
-        <label htmlFor="subject">Subject</label>
-        <input id="subject" value={email.subject} required onChange={(event) => change({ subject: event.target.value })} />
-        <label htmlFor="body">Text</label>
-        <textarea id="body" rows={14} value={email.body} required onChange={(event) => change({ body: event.target.value })} />
+          <label htmlFor="to">To</label>
+          <input id="to" type="email" value={email.to} required onChange={(event) => change({ to: event.target.value })} />
+          <label htmlFor="subject">Subject</label>
+          <input id="subject" value={email.subject} required onChange={(event) => change({ subject: event.target.value })} />
+          <label htmlFor="body">Text</label>
+          <textarea id="body" rows={14} value={email.body} required onChange={(event) => change({ body: event.target.value })} />
           <div className="row">
-          <button className="go" disabled={busy}>Save as version {version + 1}</button>
-          <button type="button" disabled={busy} onClick={() => setMode("look")}>Cancel</button>
-        </div>
-        <p className="hint">Saving does not send it. You decide about the new version next.</p>
+            <button className="go" disabled={busy}>Save as version {version + 1}</button>
+            <button type="button" disabled={busy} onClick={() => setMode("look")}>Cancel</button>
+          </div>
+          <p className="hint">Saving does not send it. You decide about the new version next.</p>
         </div>
       </form>
     );

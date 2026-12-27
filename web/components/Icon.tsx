@@ -6,6 +6,9 @@ const PATHS = {
   next: "m9 6 6 6-6 6",
   back: "m15 6-6 6 6 6",
   to: "M5 12h14M13 6l6 6-6 6",
+  check: "m6 12.5 4 4 8-9",
+  calendar: "M5 6h14v14H5zM5 10h14M9 3v4M15 3v4",
+  shield: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4",
   open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
 };
 

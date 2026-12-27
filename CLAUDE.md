@@ -61,6 +61,7 @@ How to write these notes:
 - The web app only shows and sends. Keep every rule and check in Python.
 - Changing the shape of `State` breaks tasks that are paused. Finish them first, or read both shapes.
 - Colours only through the names at the top of `web/app/globals.css`, each with a light and a dark value. Never write a colour in a component.
+- Movement in the web app needs a reason. Write only the start of a `@keyframes`, so the page is complete when movement is off.
 - The screens have no automatic tests: after a change, try them in the browser, in light and dark, also at phone width.
 - Sarvam 105B allows 60 requests a minute. One run of `scripts.score` uses about 50, so wait a minute before the next one.
 - The readings of the sample papers are saved in `samples/*.json`. A change of `app/policy.py` or of a sample paper means reading again, about ₹1.50 per page. Sarvam gives only ₹100 for free.

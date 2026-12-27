@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/components/Icon";
 import { needsYou, StatusPill } from "@/components/StatusPill";
 import { Upload } from "@/components/Upload";
@@ -27,7 +28,7 @@ export default function Home() {
   return (
     <main className="in">
       <section className="start">
-        <div>
+        <div className="intro">
           <h1>Got a renewal letter?</h1>
           <p className="lead">
             The agent compares it with last year&apos;s policy and writes the email to your insurer. Nothing goes out
@@ -48,6 +49,9 @@ export default function Home() {
             />
           </label>
           <p className="hint" id="name-hint">It goes at the end of the email.</p>
+          <p className="promise">
+            <Icon name="shield" /> Only you can see your papers.
+          </p>
         </div>
         <Upload
           label="Upload the renewal letter"
@@ -60,7 +64,13 @@ export default function Home() {
       {error && <p className="error" role="alert">{error}</p>}
       {yours.length > 0 && <Letters title="Needs you" tasks={yours} />}
       {others.length > 0 && <Letters title={yours.length ? "Other letters" : "Your letters"} tasks={others} />}
-      {tasks?.length === 0 && <p className="empty">Your letters will show up here.</p>}
+      {tasks?.length === 0 && (
+        <ol className="how">
+          <li><b>You upload the letter</b>A PDF or a photo is fine.</li>
+          <li><b>The agent compares</b>It reads both papers and shows what changed.</li>
+          <li><b>You approve the email</b>Only then does it go out.</li>
+        </ol>
+      )}
     </main>
   );
 }
@@ -68,12 +78,14 @@ export default function Home() {
 function Letters({ title, tasks }: { title: string; tasks: TaskRow[] }) {
   return (
     <section className="letters">
-      <h2>{title}</h2>
+      <h2>
+        {title} <span className="count">{tasks.length}</span>
+      </h2>
       <ul className="card">
         {tasks.map((task) => (
           <li key={task.id}>
             <Link href={`/tasks/${task.id}`}>
-              <Icon name="file" />
+              <Avatar name={task.insurer ?? task.filename} />
               <span className="what">
                 <b>{task.insurer ?? task.filename}</b>
                 <span>
@@ -81,6 +93,11 @@ function Letters({ title, tasks }: { title: string; tasks: TaskRow[] }) {
                   {day(task.created_at)}
                 </span>
               </span>
+              {task.new_premium && (
+                <span className="price">
+                  <s>{task.old_premium}</s> <Icon name="to" /> <b>{task.new_premium}</b>
+                </span>
+              )}
               <StatusPill status={task.status} />
               <Icon name="next" />
             </Link>
