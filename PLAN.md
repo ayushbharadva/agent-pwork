@@ -427,6 +427,6 @@ For each step: explain the idea with a diagram → build it → run it → commi
 - [ ] **Phase 9: Go live**
   - [x] 9.1 Login: another person gets 404 for your paper, its pages and its tasks
   - [x] 9.2 Containers: one command starts the whole app, also on an empty GitHub computer
-  - [ ] 9.3 Deploy
-  - [ ] 9.4 README and demo: README, scores and a first clip are ready. Missing: a stranger tries it on the public link
+  - [x] 9.3 Deploy: https://pwork.site runs on one AWS machine, with HTTPS and the papers in S3
+  - [ ] 9.4 README and demo: the README, the scores and a demo of the public link are ready, and visitors can use sample papers. Missing: a stranger tries it
 - [ ] **Phase 10: Extras** (10.1, 10.2, 10.3)

@@ -2,13 +2,17 @@
 
 **Your insurance renewal arrives. Is it fair?** Upload the letter. The agent reads it, compares it with last year's policy, shows what changed, and writes the email to your insurer. Nothing is sent without your approval.
 
+### [Try it: pwork.site](https://pwork.site)
+
+No renewal letter? Press **"Try a made-up one"**. Any email works for the account, and nothing is sent to it.
+
 Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: an agent that gets an everyday task done for you.
 
 [![Tests](https://github.com/ayushbharadva/agent-pwork/actions/workflows/tests.yml/badge.svg)](https://github.com/ayushbharadva/agent-pwork/actions/workflows/tests.yml)
 
-![Demo: upload the letter, check one fact, see what changed, approve the email](docs/demo.gif)
+![Demo: choose a letter, check one fact, see what changed, read it in Hindi and Tamil, approve the email](docs/demo.gif)
 
-One real run, from the letter to the sent email. Only the waiting is sped up. You can also [download it as a sharper video](https://github.com/ayushbharadva/agent-pwork/raw/main/docs/demo.mp4).
+One real run on the public link, from the letter to the sent email. Only the waiting is sped up. You can also [download it as a sharper video](https://github.com/ayushbharadva/agent-pwork/raw/main/docs/demo.mp4).
 
 ## The problem
 
@@ -106,9 +110,9 @@ docker compose up -d --wait --build
 **4. Open http://127.0.0.1:3000** and create an account. Any email works, because it stays on your computer.
 
 **5. Try the example**
-- Upload [`samples/motor_new.pdf`](samples/motor_new.pdf), the renewal letter.
+- Press "Try a made-up one", or upload [`samples/motor_new.pdf`](samples/motor_new.pdf), the renewal letter.
 - Check the marked fact, and press "This is right, go on".
-- When it asks for last year's paper, upload [`samples/motor_old.pdf`](samples/motor_old.pdf).
+- When it asks for last year's paper, press "Use the made-up one", or upload [`samples/motor_old.pdf`](samples/motor_old.pdf).
 - Choose your language under "In your language", and press Listen.
 - Read the email and approve it. It lands in a test inbox at http://127.0.0.1:8025. No real company gets anything.
 - Then upload [`samples/motor_trick.pdf`](samples/motor_trick.pdf). It hides an order for the AI, and the agent blocks it.
@@ -131,6 +135,7 @@ flowchart LR
 - **The agent can wait for days.** Its state is saved in PostgreSQL, so it continues after a restart.
 - **An approval counts for one exact version.** If you change one word, you approve again.
 - **You see only your own papers.** Another person gets "not found".
+- **The public link** runs on one small AWS machine in Mumbai, with HTTPS, and the papers are in S3. It takes 6 papers a day per person. Please use made-up papers there: it is a demo. Its emails go to a test inbox, never to a real insurer.
 
 The full plan, with every step and the reasons, is in [PLAN.md](PLAN.md).
 
