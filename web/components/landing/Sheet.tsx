@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 /** A paper that is folded in three, like a letter in an envelope. */
 export function Folded({ className, parts }: { className: string; parts: ReactNode[] }) {
   return (
-    <div className={`sheet ${className}`}>
+    <div className={`leaf ${className}`}>
       {parts.map((part, at) => (
         <div className={`fold f${at + 1}`} key={at}>{part}</div>
       ))}

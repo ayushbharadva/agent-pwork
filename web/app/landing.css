@@ -54,7 +54,7 @@
 .landing :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
 /* A paper, folded in three. Everything on it is sized by --w, its width */
-.sheet { position: relative; width: var(--w); font-size: calc(var(--w) / 24); color: var(--sheet-ink); transform-style: preserve-3d; }
+.leaf { position: relative; width: var(--w); font-size: calc(var(--w) / 24); color: var(--sheet-ink); transform-style: preserve-3d; }
 .fold { position: relative; height: 11em; padding: 0 1.9em; background: var(--paper-now, var(--sheet)); }
 .f1 { padding-top: 1.7em; border-radius: 0.35em 0.35em 0 0; transform-origin: bottom; }
 .f3 { border-radius: 0 0 0.35em 0.35em; transform-origin: top; }
@@ -62,11 +62,11 @@
 .f1::after { background: linear-gradient(transparent 72%, #10282b14); }
 .f2::after { background: linear-gradient(transparent 80%, #10282b0f); }
 .f3::after { background: linear-gradient(#10282b1a, transparent 26%); }
-.sheet p { margin: 0; }
+.leaf p { margin: 0; }
 .firm { font: 700 1.55em/1.1 var(--anek-type); font-stretch: 88%; letter-spacing: -0.02em; }
 .kind { margin-top: 0.25em !important; color: var(--sheet-dim); font-size: 1.05em; }
 .old .kind { text-align: right; margin-top: 1.3em !important; margin-bottom: -1.05em !important; position: relative; top: -1.05em; }
-.sheet .line { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 1em; height: 3.55em; border-top: 1px solid #10282b24; }
+.leaf .line { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 1em; height: 3.55em; border-top: 1px solid #10282b24; }
 .f1 .line { position: absolute; inset: auto 1.9em 0; }
 .line span { color: var(--sheet-dim); font-size: 0.98em; }
 .line b { font: 500 1.5em/1 var(--letter); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -117,14 +117,14 @@
 .carry { width: var(--w); }
 .this { translate: calc(-50% + var(--w) * -1 * var(--beside) * var(--old) * (1 - var(--join))) calc(-50% + var(--w) * -0.17 * (1 - var(--lift))); rotate: calc(-5deg * (1 - var(--lift)) - 3deg * var(--old) * (1 - var(--join))); }
 .last { translate: calc(-50% + (1 - var(--old)) * (45vw + var(--w)) + var(--w) * var(--beside) * (1 - var(--join))) calc(-50% + (1 - var(--old)) * 12vh); rotate: calc((1 - var(--old)) * 30deg + 4deg * (1 - var(--join))); }
-.board .sheet { --crease: calc(1 - var(--join)); }
+.board .leaf { --crease: calc(1 - var(--join)); }
 .arrive { transform-style: preserve-3d; perspective: 1600px; animation: arrive 1.25s 0.15s cubic-bezier(0.3, 0.9, 0.3, 1) backwards; }
 .this .f1 { transform: rotateX(calc(-16deg * (1 - var(--lift)))); animation: unfold 1s 0.75s cubic-bezier(0.4, 0, 0.2, 1) backwards; }
 @keyframes arrive { from { transform: translateY(58%); } }
 @keyframes unfold { from { transform: rotateX(-172deg); } }
 /* On the lamp the upper paper lets the light through */
-.this .sheet { --paper-now: color-mix(in srgb, var(--sheet) calc(100% - var(--join) * 60%), transparent); }
-.last .sheet { --paper-now: var(--sheet-old); }
+.this .leaf { --paper-now: color-mix(in srgb, var(--sheet) calc(100% - var(--join) * 60%), transparent); }
+.last .leaf { --paper-now: var(--sheet-old); }
 /* The two old values come out from under the new ones */
 .last .hit b { opacity: calc(1 - var(--mark)); }
 .last .hit::before { display: none; }
@@ -175,7 +175,7 @@
 .sign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 5vw; align-items: center; min-height: max(100svh, 860px); padding-block: calc(9vw + 40px) 70px; }
 .sign .ink-button { margin-top: 32px; }
 .sign .say { scroll-margin-top: 96px; }
-.bench { --w: min(33vw, 420px, 88vw); position: relative; justify-self: center; width: var(--w); height: calc(var(--w) * 1.42); perspective: 1500px; }
+.bench { --w: min(33vw, 420px, 54svh); position: relative; justify-self: center; width: var(--w); height: calc(var(--w) * 1.42); perspective: 1500px; }
 .parcel { position: absolute; inset: 0; transform-style: preserve-3d; transition: translate 0.8s cubic-bezier(0.6, 0, 0.8, 0.4), rotate 0.8s ease-in; }
 .mail-sheet { rotate: 2deg; box-shadow: 0 30px 50px -30px #2d1c0799; transition: rotate 0.6s, translate 0.8s var(--out), scale 0.6s, box-shadow 0.3s; }
 .mail-sheet .fold { padding: 1.1em 1.9em 0; font: 1.02em/1.5 var(--letter); height: 11.4em; font-size: 1em; transition: transform 0.85s cubic-bezier(0.5, 0, 0.3, 1); }
@@ -232,8 +232,8 @@
 /* 5. The lamp that finds hidden orders */
 .lab { overflow: hidden; color: var(--uv-ink); background: var(--uv); }
 .lab > .in { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr); gap: 7vw; align-items: center; min-height: 100svh; padding-block: 90px; }
-.torch { --w: min(35vw, 440px, 88vw); --mark: 0; position: relative; justify-self: center; width: var(--w); rotate: -3deg; cursor: none; touch-action: pan-y; }
-.torch .sheet { --sheet: #8d85c6; --sheet-ink: #150d38; --sheet-dim: #362c6b; --crease: 0.6; }
+.torch { --w: min(35vw, 440px, 54svh); --mark: 0; position: relative; justify-self: center; width: var(--w); rotate: -3deg; cursor: none; touch-action: pan-y; }
+.torch .leaf { --sheet: #8d85c6; --sheet-ink: #150d38; --sheet-dim: #362c6b; --crease: 0.6; }
 .torch .under { --sheet: #4a35d8; --sheet-ink: #d9d4ff; --sheet-dim: #b9b1ff; position: absolute; inset: 0; clip-path: circle(calc(var(--w) * 0.33) at var(--x, 50%) var(--y, 84%)); }
 .torch::after { content: ""; position: absolute; top: var(--y, 84%); left: var(--x, 50%); width: calc(var(--w) * 0.66); aspect-ratio: 1; translate: -50% -50%; border: 3px solid #a99bff; border-radius: 50%; box-shadow: 0 0 70px 12px #7d63ff80, inset 0 0 40px #b9a8ff66; pointer-events: none; }
 .pale { margin-top: 0.7em !important; color: #a9a2da; font-size: 0.62em; }
