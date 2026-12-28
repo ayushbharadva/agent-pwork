@@ -21,6 +21,7 @@ services:
     container_name: agent-pwork-https
     environment:
       SITE: ${SITE}
+      OLD_SITE: ${OLD_SITE}
     ports:
       - "80:80"                            # only sends you on to HTTPS
       - "443:443"

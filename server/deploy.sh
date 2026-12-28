@@ -2,8 +2,8 @@
 # Puts the app on the public server. Run it again after every change: it only updates what is different.
 # Before: aws login
 #
-#   uv run --env-file .env server/deploy.sh              the link is made from the address of the machine
-#   SITE=my-domain.in uv run --env-file .env server/deploy.sh      with your own domain
+#   uv run --env-file .env server/deploy.sh
+#   SITE=other-name.in uv run --env-file .env server/deploy.sh      with another name. Its DNS must point to the machine
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export AWS_REGION=${AWS_REGION:-ap-south-1}   # Mumbai
@@ -25,7 +25,8 @@ aws cloudformation deploy --stack-name agent-pwork --template-file server/aws.ym
 output() { aws cloudformation describe-stacks --stack-name agent-pwork --output text \
   --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue"; }
 address=$(output Address)
-SITE=${SITE:-${address//./-}.sslip.io}        # sslip.io: 1-2-3-4.sslip.io always leads to 1.2.3.4
+SITE=${SITE:-pwork.site}
+OLD_SITE=${address//./-}.sslip.io              # the first link, made from the address. It leads to the new name
 
 on_server() { ssh -i $key -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 "ubuntu@$address" "$@"; }
 for _ in $(seq 40); do on_server true 2>/dev/null && break; sleep 5; done   # a new machine needs a minute
@@ -39,6 +40,7 @@ echo "3. The settings. The server makes its own database password, once"
 git archive HEAD docker-compose.yml server | on_server 'mkdir -p app && tar x -C app'
 on_server 'umask 077; cd app; [ -f password.env ] || echo "DB_PASSWORD=$(openssl rand -hex 24)" > password.env; cat > .env' <<EOF
 SITE=$SITE
+OLD_SITE=$OLD_SITE
 S3_BUCKET=$(output Papers)
 AWS_REGION=$AWS_REGION
 SARVAM_API_KEY=$SARVAM_API_KEY

@@ -15,3 +15,8 @@
 	}
 	reverse_proxy web:3000
 }
+
+# The first link and www still work. They lead to the same page under the new name.
+{$OLD_SITE}, www.{$SITE} {
+	redir https://{$SITE}{uri} 308
+}
