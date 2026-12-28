@@ -152,13 +152,14 @@ class FollowUp(Base):
 
 
 class Use(Base):
-    """One thing that cost us money, to count what a person used today. Kept for 24 hours."""
+    """One thing that cost us money. It counts what a person used today, and what we spent in total."""
 
     __tablename__ = "uses"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    kind: Mapped[str]  # "paper" or "request"
+    kind: Mapped[str]  # "paper", "request", or "money" for only a price
+    rupees: Mapped[float] = mapped_column(default=0, server_default="0")  # never less than the real price
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 

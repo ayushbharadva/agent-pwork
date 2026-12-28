@@ -69,7 +69,7 @@ Owner = Annotated[int, Depends(current_user)]
 
 
 def current_spender(db: Database, owner: Owner) -> int:
-    limits.use(db, owner, "request")
+    limits.use(db, owner, "request", limits.SMALL_CALLS)
     return owner
 
 
@@ -323,8 +323,12 @@ def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
 
     document = Document(user_id=owner, filename=file.filename or "unnamed", stored_name=stored_name)
     try:
-        if config.MAX_PAGES and pages.count_pages(storage.file_path(stored_name)) > config.MAX_PAGES:
-            raise HTTPException(413, f"This demo reads papers with up to {config.MAX_PAGES} pages.")
+        if config.MAX_PAGES:
+            count = pages.count_pages(storage.file_path(stored_name))
+            if not count:  # we do not know how long it is, so we do not know what it costs
+                raise HTTPException(415, "We cannot open this paper. Please try another file.")
+            if count > config.MAX_PAGES:
+                raise HTTPException(413, f"This demo reads papers with up to {config.MAX_PAGES} pages.")
         limits.use(db, owner, "paper")
         db.add(document)
         db.commit()
@@ -461,7 +465,9 @@ def explain_task(task_id: int, language: str, db: Database, owner: Owner, graph:
         raise HTTPException(404, "There is nothing to explain in this language yet.")
     lines = speaker.sentences(changes, show_status(task, graph))
     if not speaker.find(db, task_id, language, lines):
-        limits.use(db, owner, "request")
+        # Two times: when a number is wrong, the second model tries it too.
+        price = 0 if language == "en-IN" else 2 * limits.TRANSLATED_LETTER * len(" ".join(lines))
+        limits.use(db, owner, "request", price)
     try:
         return speaker.explain(db, sarvam, task_id, language, lines)
     except SARVAM_ERRORS as error:
@@ -481,7 +487,7 @@ def explain(spoken: Explained) -> SpokenOut:
 def listen(spoken: Explained, request: Request, db: Database, owner: Owner, sarvam: Sarvam) -> Response:
     """The same text, read aloud."""
     if spoken.audio is None:
-        limits.use(db, owner, "request")
+        limits.use(db, owner, "request", limits.SPOKEN_LETTER * len(speaker.for_the_voice(spoken.text)))
     try:
         audio = speaker.say(db, sarvam, spoken)
     except SARVAM_ERRORS as error:

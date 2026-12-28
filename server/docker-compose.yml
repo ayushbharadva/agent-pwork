@@ -11,7 +11,8 @@ x-papers: &papers                          # papers live in S3. The folder in th
   S3_BUCKET: ${S3_BUCKET}
   AWS_DEFAULT_REGION: ${AWS_REGION}
   UPLOAD_DIR: /tmp/papers
-  MAX_PAGES: 5
+  MAX_PAGES: 2
+  BUDGET: 500                              # rupees at Sarvam in total, over all days. Then pwork stops spending
   LANGFUSE_URL: ""
 
 services:
@@ -42,9 +43,9 @@ services:
       HTTPS_ONLY: 1
       # In 24 hours: for one person, and for everybody together. This protects the Sarvam credit.
       PAPERS_EACH: 6
-      PAPERS_ALL: 30
+      PAPERS_ALL: 100
       REQUESTS_EACH: 30
-      REQUESTS_ALL: 150
+      REQUESTS_ALL: 350
     volumes: !reset []
 
   worker:

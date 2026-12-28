@@ -32,4 +32,6 @@ LIMITS = {
     "paper": (int(os.environ.get("PAPERS_EACH", "0")), int(os.environ.get("PAPERS_ALL", "0"))),
     "request": (int(os.environ.get("REQUESTS_EACH", "0")), int(os.environ.get("REQUESTS_ALL", "0"))),
 }
+# Rupees that the server may spend at Sarvam in total, over all days. Then it stops. 0 means no limit.
+BUDGET = float(os.environ.get("BUDGET", "0"))
 MAX_PAGES = int(os.environ.get("MAX_PAGES", "0"))  # of one paper. Sarvam wants money for every page

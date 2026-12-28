@@ -6,11 +6,12 @@ from sarvamai import SarvamAI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import storage
+from app import limits, storage
 from app.checker import fields_to_confirm, invalid_fields
 from app.chunker import split, title_of
 from app.embedder import Embed, as_paper
 from app.models import Chunk, Document, DocumentField
+from app.pages import count_pages
 from app.policy import Policy
 from app.reader import ReadField, read_paper, read_text
 from app.safety import unsafe_score
@@ -40,6 +41,7 @@ def read(db: Session, owner: int, document_id: int, sarvam: SarvamAI, embed: Emb
     # Each part is saved by itself: if the second fails, trying again does not repeat the first.
     document = find(db, owner, document_id, lock=True)
     if document.status == "uploaded":
+        pay_for_pages(db, document, limits.FIELDS_OF_A_PAGE)
         document.fields = [
             DocumentField(
                 name=field.name,
@@ -54,10 +56,15 @@ def read(db: Session, owner: int, document_id: int, sarvam: SarvamAI, embed: Emb
 
     document = find(db, owner, document_id, lock=True)
     if not document.indexed:
+        pay_for_pages(db, document, limits.TEXT_OF_A_PAGE)
         document.chunks = make_chunks(document, sarvam, embed)
         document.indexed = True
     db.commit()  # also gives the lock back when there was nothing to do
     return document
+
+
+def pay_for_pages(db: Session, document: Document, rupees: float) -> None:
+    limits.pay(db, document.user_id, rupees * count_pages(storage.file_path(document.stored_name)))
 
 
 def check(db: Session, owner: int, document_id: int, sarvam: SarvamAI) -> Document:

@@ -1,11 +1,14 @@
 """On the public server, strangers cannot use up our money."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 
 import pytest
+from sqlalchemy import func, select, text, update
 
-from app import config, limits
-from tests.fakes import upload
+from app import config, limits, papers
+from app.models import Use
+from tests.fakes import fake_embed, upload
 
 
 @pytest.fixture
@@ -59,3 +62,48 @@ def test_a_long_paper_is_refused(api, monkeypatch):
     monkeypatch.setattr("app.pages.count_pages", lambda path: 2)
     answer = upload(api)
     assert (answer.status_code, list(config.UPLOAD_DIR.glob("*"))) == (413, [])
+
+
+def test_a_broken_paper_is_refused_when_pages_are_limited(api, monkeypatch):
+    monkeypatch.setattr(config, "MAX_PAGES", 2)
+    monkeypatch.setattr("app.pages.count_pages", lambda path: 0)
+    assert (upload(api).status_code, list(config.UPLOAD_DIR.glob("*"))) == (415, [])
+
+
+def spent(sessions):
+    with sessions() as db:
+        return db.scalar(select(func.coalesce(func.sum(Use.rupees), 0)))
+
+
+def test_the_budget_stops_everybody_and_does_not_start_again_the_next_day(api, monkeypatch, sessions):
+    monkeypatch.setattr(config, "LIMITS", {"paper": (9, 9), "request": (9, 9)})
+    monkeypatch.setattr(config, "BUDGET", 0.5)
+    assert [api.post("/search", json={"question": "premium"}).status_code for _ in range(3)] == [200, 200, 429]
+    with sessions() as db:
+        db.execute(update(Use).values(at=func.now() - text("interval '3 days'")))
+        db.commit()
+    answer = api.post("/search", json={"question": "premium"})
+    assert (answer.status_code, "used up its credit" in answer.json()["detail"]) == (429, True)
+
+
+def test_every_try_to_read_a_paper_is_paid(api, monkeypatch, sessions, sarvam):
+    monkeypatch.setattr(config, "BUDGET", 2.2)
+    monkeypatch.setattr("app.papers.count_pages", lambda path: 1)
+    monkeypatch.setattr("app.papers.read_text", lambda *_: 1 / 0)
+    upload(api)
+    for _ in range(3):  # the fields once for 1, and the text again and again for 0.5
+        with sessions() as db, pytest.raises((ZeroDivisionError, limits.LimitReached)):
+            papers.read(db, 1, 1, sarvam, fake_embed)
+    assert spent(sessions) == 2
+
+
+def test_many_payments_at_the_same_moment_stay_inside_the_budget(api, monkeypatch, sessions):
+    monkeypatch.setattr(config, "BUDGET", 5)
+
+    def one(_):
+        with sessions() as db, suppress(limits.LimitReached):
+            limits.pay(db, 1, 1)
+
+    with ThreadPoolExecutor(10) as pool:
+        list(pool.map(one, range(20)))
+    assert spent(sessions) == 5

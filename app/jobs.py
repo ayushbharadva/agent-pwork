@@ -18,6 +18,7 @@ from sqlalchemy import Select, func, select
 from app import agent, config
 from app.db import get_sessions
 from app.embedder import get_embedder
+from app.limits import LimitReached
 from app.models import Approval, FollowUp, Task
 from app.sarvam import get_client
 from app.tool_client import ToolError, call_tool, connect
@@ -80,7 +81,7 @@ def work(task_id: int, graph: CompiledStateGraph, tools: agent.Tools) -> None:
             task.error = None
         except Exception as error:  # whatever went wrong, you must see it on the screen
             logging.getLogger(__name__).exception("Task %s stopped", task_id)
-            reason = str(error) if isinstance(error, ToolError) else "Something went wrong."
+            reason = str(error) if isinstance(error, ToolError | LimitReached) else "Something went wrong."
             task.error = f"{reason} Your progress is saved, so you can try again."
         db.commit()
 
