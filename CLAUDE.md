@@ -56,6 +56,7 @@ How to write these notes:
 - On the public server the two sample papers of the web app come from `app/samples.json`. After a change of them, or of what we read from a paper, run `uv run python -m scripts.save_samples`.
 - A guest is a user without an email. A guest may use only the two sample papers, and keeps them after making an account (`/guest` and `/register` in `app/main.py`).
 - The landing page (`web/components/landing/`, `web/app/landing.css`) tells the way of one letter. It has its own colours, named at the top of `landing.css`, and its own font (Anek). Its class names must not be used in `globals.css`. The pictures in `web/public/screens/` are photos of the app: take new ones when those screens change.
+- The web app does not advertise Sarvam or the hackathon: that belongs in the README. In the footer, link only to things that exist.
 - The landing page shows real results of the sample papers: numbers and email in `web/components/landing/`, texts and voices from `scripts/save_voices.py` (about ₹15). If a result changes, change them too. The picture for shared links is `web/app/opengraph-image.png`, a photo of the first screen.
 - A new API function needs `owner: Owner`, or `owner: Spender` when it uses AI, so the daily limits in `app/limits.py` count it. `tests/test_accounts.py` tries every address without a login.
 - Never show the output of `docker compose config` or `docker inspect`: it contains the Sarvam key. Use `config --quiet`.

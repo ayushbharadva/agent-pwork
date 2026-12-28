@@ -34,7 +34,7 @@ export function Journey({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <section className="journey" data-field="sky" ref={box}>
+    <section id="how" className="journey" data-field="sky" ref={box}>
       <div className="stage" data-step="0" ref={stage}>
         <div className="dusk" />
         <div className="copy">{children}</div>

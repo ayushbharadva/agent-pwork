@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Icon } from "@/components/Icon";
+import { End } from "./End";
 import { Fields } from "./Fields";
 import { Journey } from "./Journey";
 import { Screens } from "./Screens";
-import { Envelope } from "./Sheet";
 import { Stamp } from "./Stamp";
 import { Torch } from "./Torch";
 import { Try } from "./Try";
@@ -15,11 +15,11 @@ import "@/app/landing.css";
 const CODE = "https://github.com/ayushbharadva/agent-pwork";
 
 const QUESTIONS = [
-  ["Does the email really reach my insurer?", "Not in this demo. Every email goes to a test inbox, so you can press every button safely."],
-  ["Can I use my own letter?", "Yes, with a free account. But this is a demo, and so far we have tested it only with made-up papers. So please don't upload anything private yet."],
-  ["Who can see my papers?", "Only you. Each paper belongs to one account, and nobody else can open it."],
+  ["Does the email really reach my insurer?", "Not yet. For now, every email goes to a test inbox, so you can press every button safely."],
+  ["Can I use my own letter?", "Yes, with a free account. But pwork is new, and so far we have tested it only with made-up papers. So please don't upload anything private yet."],
+  ["Who can see my papers?", "Only your account can open them. To read a paper, pwork sends it to an AI service."],
   ["Which kinds of insurance does it know?", "Any paper with a premium, a discount and an end date. We tested car, health, home, travel, shop, crop and even pet insurance."],
-  ["Is it free?", "Yes. There is a daily limit, so that one person cannot use up the demo for everybody."],
+  ["Is it free?", "Yes. There is a daily limit, so that everybody gets a turn."],
 ];
 
 /** What pwork is, told by one letter. All values come from the two made-up papers, and all scores from the README. */
@@ -40,24 +40,24 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         <p className="hint">Try it with a made-up letter. No account needed.</p>
       </Journey>
 
-      <section className="voices" data-field="paper">
+      <section id="languages" className="voices" data-field="paper">
         <div className="in">
           <h2>Hear it in the language you think in.</h2>
-          <p className="lead">This is the real result, in 11 languages. Tap a line, and Sarvam&apos;s Bulbul voice reads it to you.</p>
+          <p className="lead">This is the real result, in 11 languages. Tap a line to hear it.</p>
         </div>
         <Voices />
       </section>
 
-      <section className="desk-field" data-field="manila" data-late><Stamp /></section>
+      <section id="stamp" className="desk-field" data-field="manila" data-late><Stamp /></section>
 
-      <section className="app" data-field="paper">
+      <section id="app" className="app" data-field="paper">
         <div className="in">
           <h2>One letter, one page.</h2>
           <Screens />
         </div>
       </section>
 
-      <section className="lab" data-field="uv">
+      <section id="safety" className="lab" data-field="uv">
         <div className="in">
           <Torch />
           <div className="say">
@@ -71,7 +71,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
       <section className="tested" data-field="paper">
         <div className="in">
           <h2>168 of 170 facts, read right.</h2>
-          <p className="lead">The other two, pwork marked itself for you to check. We tested it on 40 made-up papers, with real calls to Sarvam.</p>
+          <p className="lead">The other two, pwork marked itself for you to check. We tested it on 40 made-up papers.</p>
           <div className="facts" aria-hidden="true">
             {Array.from({ length: 170 }, (_, at) => <i key={at} className={at === 61 || at === 128 ? "unsure" : ""} style={{ "--n": at % 34 } as CSSProperties} />)}
           </div>
@@ -84,17 +84,7 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         </div>
       </section>
 
-      <section className="made" data-field="night">
-        <div className="in">
-          <h2>Five Sarvam models, one job each.</h2>
-          <p>
-            <b>Document AI</b> reads the papers. <b>Prism</b> looks for hidden orders. <b>Sarvam 105B</b> writes the
-            email. <b>Sarvam Translate</b> puts the result in your language. <b>Bulbul</b> says it out loud.
-          </p>
-        </div>
-      </section>
-
-      <section className="asked" data-field="paper">
+      <section id="questions" className="asked" data-field="paper">
         <div className="in">
           <h2>Good questions</h2>
           <div>
@@ -108,17 +98,10 @@ export function Landing({ signedIn = false }: { signedIn?: boolean }) {
         </div>
       </section>
 
-      <section className="last-field" data-field="sky">
-        <div className="in">
-          <h2>Your paperwork, done.</h2>
-          <div className="act"><Try /></div>
-        </div>
-        <div className="post" aria-hidden="true"><Envelope /></div>
-        <footer className="in">
-          <p>pwork is a demo for the Sarvam Year-End Hackathon.</p>
-          <p><a href={CODE}>Code on GitHub</a>{signedIn && <Link href="/">Your letters</Link>}</p>
-        </footer>
-      </section>
+      <End signedIn={signedIn}>
+        <h2>Your paperwork, done.</h2>
+        <div className="act"><Try /></div>
+      </End>
     </main>
   );
 }
