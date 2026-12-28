@@ -82,7 +82,7 @@ flowchart TB
 | Normal letters let through | 42 of 42 |
 | Emails sent without approval | **0** of 27 tries |
 
-We wrote these papers ourselves, so real letters can still surprise us. There are also 307 automatic tests, which run on every push.
+We wrote these papers ourselves, so real letters can still surprise us. There are also 319 automatic tests, which run on every push.
 
 ## Run it yourself
 
@@ -135,7 +135,7 @@ flowchart LR
 - **The agent can wait for days.** Its state is saved in PostgreSQL, so it continues after a restart.
 - **An approval counts for one exact version.** If you change one word, you approve again.
 - **You see only your own papers.** Another person gets "not found".
-- **The public link** runs on one small AWS machine in Mumbai, with HTTPS, and the papers are in S3. It takes 6 papers a day per person, with up to 2 pages each, and stops at a fixed AI budget. Please use made-up papers there: it is a demo. Its emails go to a test inbox, never to a real insurer.
+- **The public link** runs on one small AWS machine in Mumbai, with HTTPS, and the papers are in S3. It takes 6 papers a day per person, with up to 2 pages each, and stops at a fixed AI budget. The sample papers keep working then: their reading is saved, and the comparison and the email are live. Please use made-up papers there: it is a demo. Its emails go to a test inbox, never to a real insurer.
 
 The full plan, with every step and the reasons, is in [PLAN.md](PLAN.md).
 

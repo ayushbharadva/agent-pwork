@@ -52,7 +52,8 @@ How to write these notes:
 - Fake replies in tests are not enough. After changing a prompt or a check, run real drafts and read them.
 - Tables change only through Alembic: edit `app/models.py`, run `uv run alembic revision --autogenerate -m "..."`, read the new file, then upgrade.
 - The database uses port 5433. Port 5432 belongs to another project on this computer: do not touch its container.
-- The public server may spend ₹500 at Sarvam in total (`BUDGET` in `server/docker-compose.yml`). A new expensive call needs its price in `app/limits.py`, with `use(...)` or `pay(...)` right before it.
+- The public server may spend ₹150 a day and ₹500 in total at Sarvam (`BUDGET` in `server/docker-compose.yml`). A fifth is kept for the sample papers. A new expensive call needs its price in `app/limits.py`, with `use(...)` or `pay(...)` right before it.
+- On the public server the two sample papers of the web app come from `app/samples.json`. After a change of them, or of what we read from a paper, run `uv run python -m scripts.save_samples`.
 - A new API function needs `owner: Owner`, or `owner: Spender` when it uses AI, so the daily limits in `app/limits.py` count it. `tests/test_accounts.py` tries every address without a login.
 - Never show the output of `docker compose config` or `docker inspect`: it contains the Sarvam key. Use `config --quiet`.
 - `.dockerignore` lists what may go into the image. A new folder that the app needs must be added there and in `Dockerfile`.
