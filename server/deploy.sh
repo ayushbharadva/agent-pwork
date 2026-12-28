@@ -14,7 +14,8 @@ key=~/.ssh/agent-pwork
 [ -f $key ] || ssh-keygen -q -t ed25519 -N "" -C agent-pwork -f $key
 
 echo "1. The machine, its address and the place for papers"
-settings=("PublicKey=$(cat $key.pub)" "MyAddress=$(curl -sSf https://checkip.amazonaws.com)/32")
+# -4: ssh uses IPv4 too. On some networks the Mac has a different address without it, and the machine stays closed
+settings=("PublicKey=$(cat $key.pub)" "MyAddress=$(curl -4 -sSf https://checkip.amazonaws.com)/32")
 if ! aws cloudformation describe-stacks --stack-name agent-pwork >/dev/null 2>&1; then   # only the first time
   settings+=("ImageId=$(aws ssm get-parameter --query Parameter.Value --output text \
     --name /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id)")
