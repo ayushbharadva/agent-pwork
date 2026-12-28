@@ -55,6 +55,7 @@ export default function Home() {
         </div>
         <Upload
           label="Upload the renewal letter"
+          sample={{ file: "motor_new.pdf", text: "No letter? Try a made-up one" }}
           onUploaded={async (paper) => {
             const task = await startTask(paper.id, name.trim());
             router.push(`/tasks/${task.id}`);

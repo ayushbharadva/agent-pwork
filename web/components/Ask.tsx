@@ -39,7 +39,14 @@ export function Ask({ task, question, act }: Props) {
           ))}
         </div>
       )}
-      {isPaper && <Upload small label="Upload last year's paper" onUploaded={(paper) => answer(String(paper.id))} />}
+      {isPaper && (
+        <Upload
+          small
+          label="Upload last year's paper"
+          sample={task.filename === "motor_new.pdf" ? { file: "motor_old.pdf", text: "Use the made-up one" } : undefined}
+          onUploaded={(paper) => answer(String(paper.id))}
+        />
+      )}
     </div>
   );
 }

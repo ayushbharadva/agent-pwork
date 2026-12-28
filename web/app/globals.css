@@ -163,6 +163,9 @@ input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--ac
 .drop.small { min-height: 0; padding: 26px; border-radius: 14px; box-shadow: var(--shadow); outline-offset: -8px; }
 .drop b { font-size: 19px; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; }
 .drop span { max-width: 34ch; color: var(--dim); font-size: 15px; }
+button.sample { display: block; margin: 16px auto 0; }
+.start button.sample { color: #fff; background: #ffffff17; border-color: #ffffff8c; }
+.start button.sample:hover { background: #ffffff2b; }
 .drop:hover, .drop.over { translate: 0 -3px; outline-color: var(--accent); }
 .drop.over { background: var(--accent-soft); }
 .drop:focus-within { outline: 2px solid var(--accent); }

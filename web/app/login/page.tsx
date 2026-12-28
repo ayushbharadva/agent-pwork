@@ -58,7 +58,8 @@ export default function LoginPage() {
         <h1>{isNew ? "Create your account" : "Sign in to pwork"}</h1>
         <p className="lead">Your paperwork, done. Only you can see your papers.</p>
         <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" required maxLength={254} autoComplete="username" />
+        <input id="email" name="email" type="email" required maxLength={254} autoComplete="username" aria-describedby={isNew ? "no-mail" : undefined} />
+        {isNew && <p className="hint" id="no-mail">We never send anything to it.</p>}
         <label htmlFor="password">Password</label>
         <input
           id="password"

@@ -99,6 +99,13 @@ export function upload(file: File) {
   return call<Paper>("POST", "/documents", form);
 }
 
+/** A made-up paper, as if you had chosen the file yourself. */
+export async function getSample(name: string) {
+  const response = await fetch(`/samples/${name}`);
+  if (!response.ok) throw new Error("The sample paper is missing. Please try again.");
+  return new File([await response.blob()], name, { type: "application/pdf" });
+}
+
 export const listTasks = () => call<TaskRow[]>("GET", "/tasks");
 export const getTask = (id: number) => call<Task>("GET", `/tasks/${id}`);
 export const startTask = (documentId: number, name: string) =>

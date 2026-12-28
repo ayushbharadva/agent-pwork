@@ -17,5 +17,6 @@ WORKDIR /srv
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 COPY --from=workshop /srv/.next/standalone ./
 COPY --from=workshop /srv/.next/static ./.next/static
+COPY --from=workshop /srv/public ./public
 USER node
 CMD ["node", "server.js"]
