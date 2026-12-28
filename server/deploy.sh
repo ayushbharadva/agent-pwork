@@ -58,6 +58,8 @@ EOF
 echo "4. Start"
 on_server 'cd app && docker compose --env-file .env --env-file password.env -f docker-compose.yml -f server/docker-compose.yml \
   up -d --wait --no-build --quiet-pull && docker image prune -f >/dev/null'
+# Docker does not notice when only the settings file of the front door is new
+on_server 'docker exec agent-pwork-https cat /etc/caddy/Caddyfile | cmp -s - app/server/Caddyfile || docker restart agent-pwork-https'
 for _ in $(seq 40); do   # the certificate takes a moment
   curl -sSf -o /dev/null "https://$SITE/login" 2>/dev/null && { echo "Ready: https://$SITE"; exit 0; }
   sleep 3
