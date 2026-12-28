@@ -83,12 +83,14 @@ async function call<T>(method: string, path: string, body?: object | FormData): 
   }
   const data = await response.json().catch(() => null);
   if (response.ok && data) return data;
-  if (response.status === 401 && window.location.pathname !== "/login") window.location.assign("/login");
+  if (response.status === 401 && path !== "/me" && window.location.pathname !== "/login") window.location.assign("/login");
   if (!data) throw new Error("The API does not answer. Is it running?"); // our API always sends JSON
   throw new Error(typeof data.detail === "string" ? data.detail : "Please check what you typed.");
 }
 
-export const getMe = () => call<{ email: string }>("GET", "/me");
+export type Me = { email: string | null }; // no email: a guest
+export const getMe = () => call<Me>("GET", "/me");
+export const beGuest = () => call<Me>("POST", "/guest");
 export const signIn = (email: string, password: string) => call("POST", "/login", { email, password });
 export const register = (email: string, password: string) => call("POST", "/register", { email, password });
 export const signOut = () => call("POST", "/logout");

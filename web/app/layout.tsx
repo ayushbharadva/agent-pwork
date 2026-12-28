@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { Geist, Literata } from "next/font/google";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -11,7 +12,15 @@ import "./globals.css";
 const sans = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-sans" });
 const letter = Literata({ subsets: ["latin", "latin-ext"], variable: "--font-letter" }); // only for real letters
 
-export const metadata: Metadata = { title: "pwork: your paperwork, done" };
+const title = "pwork: your paperwork, done";
+const description = "See what changed before you renew. pwork compares your insurance renewal with last year's policy, explains it in 10 Indian languages, and writes the email.";
+export const metadata: Metadata = {
+  metadataBase: new URL("https://pwork.site"),
+  title,
+  description,
+  openGraph: { title, description, url: "/", siteName: "pwork" },
+  twitter: { card: "summary_large_image" },
+};
 export const viewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f1f6f6" },
@@ -19,7 +28,8 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function Layout({ children }: { children: ReactNode }) {
+export default async function Layout({ children }: { children: ReactNode }) {
+  const signedIn = (await cookies()).has("login");
   return (
     // suppressHydrationWarning: SavedTheme may add data-theme before React starts
     <html lang="en" className={`${sans.variable} ${letter.variable}`} suppressHydrationWarning>
@@ -39,7 +49,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             </Link>
             <span className="tools">
               <ThemeSwitch />
-              <Account />
+              <Account signedIn={signedIn} />
             </span>
           </div>
         </header>

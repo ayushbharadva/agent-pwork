@@ -39,9 +39,19 @@ class TooManyTries(ValueError):
     pass
 
 
-def sign_up(db: Session, email: str, password: str) -> User:
+def new_guest(db: Session) -> User:
+    """Somebody who tries the sample papers, before making an account. The caller saves it."""
+    guest = User(email=None, password_hash="")
+    db.add(guest)
+    db.flush()  # gives the guest a number
+    return guest
+
+
+def sign_up(db: Session, email: str, password: str, guest: User | None = None) -> User:
+    """A guest keeps everything: the same row only gets an email and a password."""
+    user = guest or User()
     with few_at_a_time:
-        user = User(email=email.lower(), password_hash=hasher.hash(password))
+        user.email, user.password_hash = email.lower(), hasher.hash(password)
     db.add(user)
     try:
         db.commit()

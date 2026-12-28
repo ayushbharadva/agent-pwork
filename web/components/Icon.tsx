@@ -10,6 +10,9 @@ const PATHS = {
   shield: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4",
   sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11",
   stop: "M6.5 6.5h11v11h-11z",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+  compare: "M4 5h7v14H4zM13 5h7v14h-7zM6.5 9h2M15.5 9h2M15.5 13h2",
   open: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
 };
 

@@ -41,8 +41,8 @@ class User(Base):
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    email: Mapped[str] = mapped_column(unique=True)  # always in small letters
-    password_hash: Mapped[str]
+    email: Mapped[str | None] = mapped_column(unique=True)  # always in small letters. Empty: a guest
+    password_hash: Mapped[str]  # empty for a guest, and no password fits an empty one
     wrong_tries: Mapped[int] = mapped_column(default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 

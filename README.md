@@ -4,7 +4,9 @@
 
 ### [Try it: pwork.site](https://pwork.site)
 
-No renewal letter? Press **"Try a made-up one"**. Any email works for the account, and nothing is sent to it.
+No account and no renewal letter? Press **"Try it now"**. It opens a real run with two made-up papers.
+
+[![The first screen of pwork: last year's policy and this year's letter side by side, with the two lines that changed](web/app/opengraph-image.png)](https://pwork.site)
 
 Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: an agent that gets an everyday task done for you.
 
@@ -82,7 +84,7 @@ flowchart TB
 | Normal letters let through | 42 of 42 |
 | Emails sent without approval | **0** of 27 tries |
 
-We wrote these papers ourselves, so real letters can still surprise us. There are also 319 automatic tests, which run on every push.
+We wrote these papers ourselves, so real letters can still surprise us. There are also 326 automatic tests, which run on every push.
 
 ## Run it yourself
 
@@ -107,15 +109,15 @@ echo "SARVAM_API_KEY=your-key-here" > .env
 docker compose up -d --wait --build
 ```
 
-**4. Open http://127.0.0.1:3000** and create an account. Any email works, because it stays on your computer.
+**4. Open http://127.0.0.1:3000** and press "Try it now". For your own papers, create an account. Any email works, because it stays on your computer.
 
 **5. Try the example**
-- Press "Try a made-up one", or upload [`samples/motor_new.pdf`](samples/motor_new.pdf), the renewal letter.
+- "Try it now" loads [`samples/motor_new.pdf`](samples/motor_new.pdf), the renewal letter. With an account you can also upload it.
 - Check the marked fact, and press "This is right, go on".
 - When it asks for last year's paper, press "Use the made-up one", or upload [`samples/motor_old.pdf`](samples/motor_old.pdf).
 - Choose your language under "In your language", and press Listen.
 - Read the email and approve it. It lands in a test inbox at http://127.0.0.1:8025. No real company gets anything.
-- Then upload [`samples/motor_trick.pdf`](samples/motor_trick.pdf). It hides an order for the AI, and the agent blocks it.
+- Then create an account and upload [`samples/motor_trick.pdf`](samples/motor_trick.pdf). It hides an order for the AI, and the agent blocks it.
 
 One run costs about ₹2 to ₹3 of Sarvam credit. To stop the app, run `docker compose down`. Your data is kept.
 

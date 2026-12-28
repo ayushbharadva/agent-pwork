@@ -9,7 +9,6 @@ from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 
-from app import config
 from app.models import Chunk, Document, DocumentField
 
 FILE = Path(__file__).with_name("samples.json")
@@ -26,7 +25,7 @@ def fingerprint(content: bytes) -> str:
 
 
 def is_sample(content: bytes) -> bool:
-    return config.FREE_SAMPLES and fingerprint(content) in readings()
+    return fingerprint(content) in readings()
 
 
 def fill(document: Document, content: bytes) -> None:

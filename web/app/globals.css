@@ -80,6 +80,14 @@ button {
 button:hover { border-color: var(--edge); }
 button:active:enabled { scale: 0.975; }
 button:disabled { opacity: 0.5; cursor: default; }
+a.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; font-weight: 500; white-space: nowrap;
+  color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 12px; transition: background 0.18s, color 0.18s, border-color 0.18s;
+}
+a.button.quiet { color: var(--dim); border-color: transparent; }
+a.button.quiet:hover { color: var(--ink); background: var(--sunk); }
+a.button.keep { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+a.button.keep:hover { border-color: var(--accent); }
 button.go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); box-shadow: 0 10px 22px -12px var(--accent); }
 button.go:hover:enabled { background: var(--accent-over); border-color: var(--accent-over); box-shadow: 0 14px 26px -12px var(--accent); }
 button.stop { background: var(--bad); border-color: var(--bad); color: var(--card); }
@@ -140,8 +148,8 @@ input:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--ac
 .theme:hover .icon { rotate: 20deg; }
 
 /* The deep panel, with faint lines like writing paper */
-.start, .example { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: var(--panel); --accent: #a6e6df; }
-.start::before, .example::before { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(transparent 0 35px, #ffffff12 35px 36px); mask: linear-gradient(100deg, transparent 20%, #000); }
+.start, .example, .hero { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: var(--panel); --accent: #a6e6df; }
+.start::before, .example::before, .hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(transparent 0 35px, #ffffff12 35px 36px); mask: linear-gradient(100deg, transparent 20%, #000); }
 
 /* Home */
 .start { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 5vw, 72px); align-items: center; margin-block: 28px 48px; padding: clamp(24px, 4.4vw, 60px); border-radius: 28px; box-shadow: var(--lift); }

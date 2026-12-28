@@ -13,7 +13,7 @@ from app.models import Login, User
 from tests.fakes import upload
 
 ANNA = {"email": "anna@example.com", "password": "correct horse battery"}
-OPEN = {"/health", "/register", "/login", "/logout"}  # these work without a login
+OPEN = {"/health", "/register", "/login", "/logout", "/guest"}  # these work without a login
 CLOSED = [(method, route.path) for route in app.routes if isinstance(route, APIRoute) and route.path not in OPEN for method in route.methods]
 
 

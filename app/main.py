@@ -128,7 +128,7 @@ class SignInIn(BaseModel):
 
 
 class MeOut(BaseModel):
-    email: str
+    email: str | None  # empty for a guest
 
 
 class TaskIn(BaseModel):
@@ -300,13 +300,26 @@ def health(db: Database) -> dict[str, bool]:
 
 
 @app.post("/register", status_code=201)
-def register(new: SignUpIn, response: Response, db: Database) -> MeOut:
-    """Make an account. You are signed in at once."""
+def register(
+    new: SignUpIn, response: Response, db: Database, login: Annotated[str | None, Cookie()] = None
+) -> MeOut:
+    """Make an account. You are signed in at once. A guest keeps the letters they already tried."""
+    user = accounts.who_is(db, login) if login else None
+    guest = user if user and user.email is None else None
     try:
-        user = accounts.sign_up(db, new.email, new.password)
+        user = accounts.sign_up(db, new.email, new.password, guest)
     except accounts.EmailTaken as error:
         raise HTTPException(409, str(error)) from None
     return give_cookie(response, db, user)
+
+
+@app.post("/guest", status_code=201)
+def be_guest(response: Response, db: Database, connection: Connection) -> MeOut:
+    """Try the sample papers without an account."""
+    guest = accounts.new_guest(db)
+    limits.use(db, guest.id, "sample", connection=connection)  # if this refuses, the guest is not saved
+    db.commit()
+    return give_cookie(response, db, guest)
 
 
 @app.post("/login")
@@ -338,6 +351,9 @@ def me(user: Me) -> MeOut:
 def upload(file: UploadFile, db: Database, owner: Owner, connection: Connection) -> DocumentOut:
     """Upload a policy or a renewal letter."""
     content = file.file.read(storage.MAX_BYTES + 1)  # never load a huge file into memory
+    made_up = samples.is_sample(content)
+    if not made_up and db.get(User, owner).email is None:  # a guest has no way back to a private paper, so we do not take one
+        raise HTTPException(403, "Please create a free account to use your own papers.")
     try:
         stored_name = storage.save_file(content)
     except storage.FileTooLarge as error:
@@ -345,7 +361,7 @@ def upload(file: UploadFile, db: Database, owner: Owner, connection: Connection)
     except storage.WrongFileType as error:
         raise HTTPException(415, str(error)) from None
 
-    sample = samples.is_sample(content)
+    sample = config.FREE_SAMPLES and made_up
     document = Document(user_id=owner, filename=file.filename or "unnamed", stored_name=stored_name, sample=sample)
     try:
         if config.MAX_PAGES:

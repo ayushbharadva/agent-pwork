@@ -14,7 +14,7 @@ import { scrollToPaper } from "@/components/PaperView";
 import { StatusPill } from "@/components/StatusPill";
 import { Steps } from "@/components/Steps";
 import { wantsCalm } from "@/lib/motion";
-import type { Paper, Proof, Task } from "@/lib/api";
+import { explainTask, voiceUrl, type Paper, type Proof, type Task } from "@/lib/api";
 import { useTask } from "@/lib/useTask";
 
 /** "12 Jan 2027" and "in 16 days", or nothing when we are not sure about the date. */
@@ -121,7 +121,16 @@ export default function TaskPage() {
           )}
           {task && <Changes changes={task.changes} onShow={showSource} />}
           {/* A new status means a new text, so start again */}
-          {task && !busy && task.changes.length > 0 && <Explain key={task.status} taskId={task.id} />}
+          {task && !busy && task.changes.length > 0 && (
+            <section>
+              <h2>In your language</h2>
+              <Explain
+                key={task.status}
+                load={async (language) => (await explainTask(task.id, language)).text}
+                voice={(language) => voiceUrl(task.id, language)}
+              />
+            </section>
+          )}
           {task?.draft && (
             <Draft
               key={task.draft_version}
