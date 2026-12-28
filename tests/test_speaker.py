@@ -72,7 +72,7 @@ def test_only_your_own_tasks_and_only_known_languages(drafted, api):
 
 
 def test_only_something_new_counts_for_the_daily_limit(drafted, monkeypatch):
-    monkeypatch.setitem(config.LIMITS, "request", (2, 100))
+    monkeypatch.setitem(config.LIMITS, "request", (2, 100, 100))
     for _ in range(3):
         assert drafted.get(f"{HINDI}/audio").status_code == 200  # one text and one voice
     assert drafted.get("/tasks/1/explain/ta-IN").status_code == 429

@@ -10,10 +10,11 @@ import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 from sarvamai import SarvamAI
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Spoken
+from app.models import Document, Spoken, Task
 
 LANGUAGES = {
     "en-IN": "English",
@@ -85,7 +86,20 @@ def for_the_voice(text: str) -> str:
 
 
 def find(db: Session, task_id: int, language: str, lines: list[str]) -> Spoken | None:
-    return db.query(Spoken).filter_by(task_id=task_id, language=language, english=" ".join(lines)).one_or_none()
+    # populate_existing: another visitor may have added the voice a moment ago.
+    query = db.query(Spoken).populate_existing()
+    return query.filter_by(task_id=task_id, language=language, english=" ".join(lines)).one_or_none()
+
+
+def borrow(db: Session, task_id: int, language: str, lines: list[str]) -> None:
+    """The result of the sample papers is the same for everybody. So take the text and the voice of another visitor."""
+    query = select(Spoken).join(Task).join(Document).where(Document.sample, Spoken.task_id != task_id)
+    same = query.where(Spoken.language == language, Spoken.english == " ".join(lines))
+    if other := db.scalar(same.order_by(Spoken.audio.is_(None)).limit(1)):  # best is one with a voice
+        found = {"text": other.text, "audio": other.audio}
+        row = {"task_id": task_id, "language": language, "english": other.english, **found}
+        db.execute(insert(Spoken).values(row).on_conflict_do_update(constraint="uq_spoken_task_id", set_=found))
+        db.commit()
 
 
 def translate(sarvam: SarvamAI, english: str, language: str) -> str:

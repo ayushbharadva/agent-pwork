@@ -12,7 +12,10 @@ x-papers: &papers                          # papers live in S3. The folder in th
   AWS_DEFAULT_REGION: ${AWS_REGION}
   UPLOAD_DIR: /tmp/papers
   MAX_PAGES: 2
-  BUDGET: 500                              # rupees at Sarvam in total, over all days. Then pwork stops spending
+  # Rupees at Sarvam, in 24 hours and in total over all days. A fifth of both is kept for the sample papers.
+  BUDGET_A_DAY: 150
+  BUDGET: 500
+  FREE_SAMPLES: 1                          # do not pay again for reading our own made-up papers
   LANGFUSE_URL: ""
 
 services:
@@ -41,11 +44,11 @@ services:
     environment:
       <<: *papers
       HTTPS_ONLY: 1
-      # In 24 hours: for one person, and for everybody together. This protects the Sarvam credit.
-      PAPERS_EACH: 6
-      PAPERS_ALL: 100
-      REQUESTS_EACH: 30
-      REQUESTS_ALL: 350
+      # In 24 hours: for one person, for one internet connection, and for everybody together.
+      # Many phones in India share one connection, so the second number must not be too small.
+      PAPERS: "6 20 100"
+      REQUESTS: "30 100 350"
+      SAMPLES: "40 300 2000"               # steps with the made-up papers: an upload, an answer, a new language
     volumes: !reset []
 
   worker:

@@ -13,7 +13,10 @@
 		-Server
 		-X-Powered-By
 	}
-	reverse_proxy web:3000
+	reverse_proxy web:3000 {
+		# Who is asking, for the daily limits. This replaces whatever the visitor wrote there.
+		header_up X-Visitor {remote_host}
+	}
 }
 
 # The first link and www still work. They lead to the same page under the new name.

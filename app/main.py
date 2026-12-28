@@ -13,7 +13,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response, UploadFile
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response, UploadFile
 from fastapi.responses import JSONResponse
 from kombu.exceptions import OperationalError
 from langgraph.graph.state import CompiledStateGraph
@@ -23,7 +23,7 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import accounts, agent, config, jobs, limits, pages, papers, speaker, storage
+from app import accounts, agent, config, jobs, limits, pages, papers, samples, speaker, storage
 from app.answerer import answer_question
 from app.comparer import compare, percent, rupees
 from app.db import get_db, get_sessions
@@ -68,13 +68,37 @@ def current_user(user: Me) -> int:
 Owner = Annotated[int, Depends(current_user)]
 
 
-def current_spender(db: Database, owner: Owner) -> int:
-    limits.use(db, owner, "request", limits.SMALL_CALLS)
+def visitor_connection(x_visitor: Annotated[str | None, Header()] = None) -> str | None:
+    """The internet address of the visitor. Caddy, our front door, writes it, so nobody can invent one."""
+    return limits.connection_of(x_visitor)
+
+
+Connection = Annotated[str | None, Depends(visitor_connection)]
+
+
+def current_spender(db: Database, owner: Owner, connection: Connection) -> int:
+    limits.use(db, owner, "request", limits.SMALL_CALLS, connection)
     return owner
 
 
 # The same, for functions that use AI. They cost money, so each call is counted.
 Spender = Annotated[int, Depends(current_spender)]
+
+
+def task_spender(task_id: int, db: Database, owner: Owner, connection: Connection) -> int:
+    count_step(db, owner, find_task(db, owner, task_id).document, connection)
+    return owner
+
+
+# The same, for the next step of a task. A task with a sample paper has its own limit.
+TaskSpender = Annotated[int, Depends(task_spender)]
+
+
+def count_step(db: Session, owner: int, paper: Document, connection: str | None) -> None:
+    if paper.sample:
+        limits.use(db, owner, "sample", limits.SMALL_CALLS_FOR_A_SAMPLE, connection)
+    else:
+        limits.use(db, owner, "request", limits.SMALL_CALLS, connection)
 
 
 def get_graph(request: Request) -> CompiledStateGraph:
@@ -311,7 +335,7 @@ def me(user: Me) -> MeOut:
 
 
 @app.post("/documents", status_code=201)
-def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
+def upload(file: UploadFile, db: Database, owner: Owner, connection: Connection) -> DocumentOut:
     """Upload a policy or a renewal letter."""
     content = file.file.read(storage.MAX_BYTES + 1)  # never load a huge file into memory
     try:
@@ -321,7 +345,8 @@ def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
     except storage.WrongFileType as error:
         raise HTTPException(415, str(error)) from None
 
-    document = Document(user_id=owner, filename=file.filename or "unnamed", stored_name=stored_name)
+    sample = samples.is_sample(content)
+    document = Document(user_id=owner, filename=file.filename or "unnamed", stored_name=stored_name, sample=sample)
     try:
         if config.MAX_PAGES:
             count = pages.count_pages(storage.file_path(stored_name))
@@ -329,7 +354,7 @@ def upload(file: UploadFile, db: Database, owner: Owner) -> DocumentOut:
                 raise HTTPException(415, "We cannot open this paper. Please try another file.")
             if count > config.MAX_PAGES:
                 raise HTTPException(413, f"This demo reads papers with up to {config.MAX_PAGES} pages.")
-        limits.use(db, owner, "paper")
+        limits.use(db, owner, "sample" if sample else "paper", connection=connection)
         db.add(document)
         db.commit()
     except Exception:
@@ -414,11 +439,14 @@ def ask(request: QuestionIn, db: Database, owner: Spender, sarvam: Sarvam, embed
 
 
 @app.post("/tasks", status_code=201)
-def start_task(request: TaskIn, db: Database, owner: Spender, graph: Graph, queue: Queue) -> TaskOut:
+def start_task(
+    request: TaskIn, db: Database, owner: Owner, connection: Connection, graph: Graph, queue: Queue
+) -> TaskOut:
     """Let the agent handle a renewal letter. It answers at once. Follow the work with GET /tasks/{id}.
 
     Starting twice gives you the same task.
     """
+    count_step(db, owner, papers.find(db, owner, request.document_id), connection)
     papers.find(db, owner, request.document_id, lock=True)
     newest = select(Task).where(Task.document_id == request.document_id).order_by(Task.id.desc()).limit(1)
     task = db.scalar(newest)
@@ -457,17 +485,23 @@ def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
     return show_task(db, find_task(db, owner, task_id), graph)
 
 
-def explain_task(task_id: int, language: str, db: Database, owner: Owner, graph: Graph, sarvam: Sarvam) -> Spoken:
+def explain_task(
+    task_id: int, language: str, db: Database, owner: Owner, connection: Connection, graph: Graph, sarvam: Sarvam
+) -> Spoken:
     """The result in one language. Only a new translation counts for the daily limit."""
     task = find_task(db, owner, task_id)
     changes = agent.saved_state(graph, task_id).get("changes")
     if language not in speaker.LANGUAGES or not changes:
         raise HTTPException(404, "There is nothing to explain in this language yet.")
     lines = speaker.sentences(changes, show_status(task, graph))
-    if not speaker.find(db, task_id, language, lines):
+    saved = speaker.find(db, task_id, language, lines)
+    if task.document.sample and not (saved and saved.audio):
+        speaker.borrow(db, task_id, language, lines)
+        saved = speaker.find(db, task_id, language, lines)
+    if not saved:
         # Two times: when a number is wrong, the second model tries it too.
         price = 0 if language == "en-IN" else 2 * limits.TRANSLATED_LETTER * len(" ".join(lines))
-        limits.use(db, owner, "request", price)
+        limits.use(db, owner, "sample" if task.document.sample else "request", price, connection)
     try:
         return speaker.explain(db, sarvam, task_id, language, lines)
     except SARVAM_ERRORS as error:
@@ -484,10 +518,14 @@ def explain(spoken: Explained) -> SpokenOut:
 
 
 @app.get("/tasks/{task_id}/explain/{language}/audio")
-def listen(spoken: Explained, request: Request, db: Database, owner: Owner, sarvam: Sarvam) -> Response:
+def listen(
+    spoken: Explained, request: Request, db: Database, owner: Owner, connection: Connection, sarvam: Sarvam
+) -> Response:
     """The same text, read aloud."""
     if spoken.audio is None:
-        limits.use(db, owner, "request", limits.SPOKEN_LETTER * len(speaker.for_the_voice(spoken.text)))
+        sample = find_task(db, owner, spoken.task_id).document.sample
+        price = limits.SPOKEN_LETTER * len(speaker.for_the_voice(spoken.text))
+        limits.use(db, owner, "sample" if sample else "request", price, connection)
     try:
         audio = speaker.say(db, sarvam, spoken)
     except SARVAM_ERRORS as error:
@@ -503,14 +541,14 @@ def listen(spoken: Explained, request: Request, db: Database, owner: Owner, sarv
 
 
 @app.post("/tasks/{task_id}/continue")
-def continue_task(task_id: int, db: Database, owner: Spender, graph: Graph, queue: Queue) -> TaskOut:
+def continue_task(task_id: int, db: Database, owner: TaskSpender, graph: Graph, queue: Queue) -> TaskOut:
     """Try again after an error. Finished steps do not run again."""
     return hand_over(db, find_task(db, owner, task_id, lock=True), graph, queue)
 
 
 @app.post("/tasks/{task_id}/answer")
 def answer_task(
-    task_id: int, reply: AnswerIn, db: Database, owner: Spender, graph: Graph, queue: Queue, sessions: Sessions
+    task_id: int, reply: AnswerIn, db: Database, owner: TaskSpender, graph: Graph, queue: Queue, sessions: Sessions
 ) -> TaskOut:
     """Answer the agent's question. It goes on from where it paused."""
     task = find_task(db, owner, task_id, lock=True)
@@ -519,7 +557,7 @@ def answer_task(
 
 
 @app.post("/tasks/{task_id}/redo")
-def redo_task(task_id: int, db: Database, owner: Spender, graph: Graph, queue: Queue) -> TaskOut:
+def redo_task(task_id: int, db: Database, owner: TaskSpender, graph: Graph, queue: Queue) -> TaskOut:
     """You corrected a paper: look at everything again. An email that was already written is written again."""
     task = find_task(db, owner, task_id, lock=True)
     agent.redo(graph, task_id)

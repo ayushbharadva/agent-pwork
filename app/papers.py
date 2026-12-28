@@ -6,7 +6,7 @@ from sarvamai import SarvamAI
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import limits, storage
+from app import limits, samples, storage
 from app.checker import fields_to_confirm, invalid_fields
 from app.chunker import split, title_of
 from app.embedder import Embed, as_paper
@@ -40,6 +40,8 @@ def read(db: Session, owner: int, document_id: int, sarvam: SarvamAI, embed: Emb
     # The lock makes a second click wait, so we never pay twice for the same paper.
     # Each part is saved by itself: if the second fails, trying again does not repeat the first.
     document = find(db, owner, document_id, lock=True)
+    if document.status == "uploaded" and document.sample:
+        samples.fill(document, storage.file_path(document.stored_name).read_bytes())
     if document.status == "uploaded":
         pay_for_pages(db, document, limits.FIELDS_OF_A_PAGE)
         document.fields = [

@@ -27,11 +27,14 @@ UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", "uploads"))
 # With a name here, the papers live in this S3 bucket, and UPLOAD_DIR only holds copies.
 S3_BUCKET = os.environ.get("S3_BUCKET", "")
 
-# In 24 hours: how many for one person, and how many for everybody together. 0 means no limit.
+# In 24 hours: how many for one person, for one internet connection, and for everybody together. 0 means no limit.
 LIMITS = {
-    "paper": (int(os.environ.get("PAPERS_EACH", "0")), int(os.environ.get("PAPERS_ALL", "0"))),
-    "request": (int(os.environ.get("REQUESTS_EACH", "0")), int(os.environ.get("REQUESTS_ALL", "0"))),
+    kind: tuple(int(number) for number in os.environ.get(name, "0 0 0").split())
+    for kind, name in {"paper": "PAPERS", "request": "REQUESTS", "sample": "SAMPLES"}.items()
 }
-# Rupees that the server may spend at Sarvam in total, over all days. Then it stops. 0 means no limit.
+# Rupees that the server may spend at Sarvam in 24 hours, and in total over all days. Then it stops. 0 means no limit.
+BUDGET_A_DAY = float(os.environ.get("BUDGET_A_DAY", "0"))
 BUDGET = float(os.environ.get("BUDGET", "0"))
+# With "1", the sample papers of the web app are not read again: we use the saved reading in samples.json.
+FREE_SAMPLES = os.environ.get("FREE_SAMPLES", "0") == "1"
 MAX_PAGES = int(os.environ.get("MAX_PAGES", "0"))  # of one paper. Sarvam wants money for every page

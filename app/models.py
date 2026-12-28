@@ -68,6 +68,7 @@ class Document(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     filename: Mapped[str]  # the name you gave it, only for showing
     stored_name: Mapped[str] = mapped_column(unique=True)  # the safe name on our disk
+    sample: Mapped[bool] = mapped_column(default=False, server_default="false")  # one of our made-up papers
     status: Mapped[str] = mapped_column(default="uploaded")
     indexed: Mapped[bool] = mapped_column(default=False)  # True when its text can be searched
     unsafe_score: Mapped[float | None]  # 0 to 1: does its text give orders to an AI? Empty until checked
@@ -158,7 +159,8 @@ class Use(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    kind: Mapped[str]  # "paper", "request", or "money" for only a price
+    kind: Mapped[str]  # "paper", "request", "sample", or "money" for only a price
+    connection: Mapped[str | None]  # the internet address. We forget it after 24 hours
     rupees: Mapped[float] = mapped_column(default=0, server_default="0")  # never less than the real price
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
 

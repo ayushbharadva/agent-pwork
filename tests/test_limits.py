@@ -13,7 +13,7 @@ from tests.fakes import fake_embed, upload
 
 @pytest.fixture
 def two_each(monkeypatch):
-    monkeypatch.setattr(config, "LIMITS", {"paper": (2, 3), "request": (2, 3)})
+    monkeypatch.setattr(config, "LIMITS", {"paper": (2, 3, 3), "request": (2, 3, 3)})
 
 
 def test_at_home_there_is_no_limit(api):
@@ -76,7 +76,7 @@ def spent(sessions):
 
 
 def test_the_budget_stops_everybody_and_does_not_start_again_the_next_day(api, monkeypatch, sessions):
-    monkeypatch.setattr(config, "LIMITS", {"paper": (9, 9), "request": (9, 9)})
+    monkeypatch.setattr(config, "LIMITS", {"paper": (9, 9, 9), "request": (9, 9, 9)})
     monkeypatch.setattr(config, "BUDGET", 0.5)
     assert [api.post("/search", json={"question": "premium"}).status_code for _ in range(3)] == [200, 200, 429]
     with sessions() as db:
@@ -87,7 +87,7 @@ def test_the_budget_stops_everybody_and_does_not_start_again_the_next_day(api, m
 
 
 def test_every_try_to_read_a_paper_is_paid(api, monkeypatch, sessions, sarvam):
-    monkeypatch.setattr(config, "BUDGET", 2.2)
+    monkeypatch.setattr(config, "BUDGET", 2.2 / limits.FOR_YOUR_OWN_PAPERS)
     monkeypatch.setattr("app.papers.count_pages", lambda path: 1)
     monkeypatch.setattr("app.papers.read_text", lambda *_: 1 / 0)
     upload(api)
@@ -98,7 +98,7 @@ def test_every_try_to_read_a_paper_is_paid(api, monkeypatch, sessions, sarvam):
 
 
 def test_many_payments_at_the_same_moment_stay_inside_the_budget(api, monkeypatch, sessions):
-    monkeypatch.setattr(config, "BUDGET", 5)
+    monkeypatch.setattr(config, "BUDGET", 5 / limits.FOR_YOUR_OWN_PAPERS)
 
     def one(_):
         with sessions() as db, suppress(limits.LimitReached):
