@@ -34,7 +34,16 @@ on_server 'cloud-init status --wait >/dev/null; docker --version'
 
 echo "2. Build here, and copy the finished images. The server is too small to build"
 docker compose build --quiet
-docker save agent-pwork-python agent-pwork-web | gzip -1 | on_server 'gunzip | docker load'
+images=$(mktemp -d)/images.tar
+docker save agent-pwork-python agent-pwork-web -o "$images"
+# rsync sends only what changed since the last time. If the connection breaks, the next try goes on from there.
+for try in 1 2 3 4 5; do
+  rsync -z --partial --inplace -e "ssh -i $key" "$images" "ubuntu@$address:images.tar" && break
+  [ "$try" -lt 5 ] || { echo "The copy broke off 5 times. The old version is still running."; exit 1; }
+  sleep 3
+done
+rm -r "$(dirname "$images")"
+on_server 'docker load -i images.tar'
 
 echo "3. The settings. The server makes its own database password, once"
 git archive HEAD docker-compose.yml server | on_server 'mkdir -p app && tar x -C app'
