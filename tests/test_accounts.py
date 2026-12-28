@@ -33,7 +33,7 @@ def anna(new_browser):
 @pytest.mark.parametrize(("method", "path"), CLOSED)
 def test_nothing_works_without_signing_in(new_browser, method, path):
     """A new address of the API is checked here by itself."""
-    path = path.format(document_id=1, task_id=1, number=1)
+    path = path.format(document_id=1, task_id=1, number=1, language="hi-IN")
     assert new_browser().request(method, path).status_code == 401
     wrong = new_browser()
     wrong.cookies.set("login", "a-guess")

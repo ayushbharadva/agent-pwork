@@ -7,6 +7,7 @@ import { Avatar } from "@/components/Avatar";
 import { Ask } from "@/components/Ask";
 import { Changes } from "@/components/Changes";
 import { Draft } from "@/components/Draft";
+import { Explain } from "@/components/Explain";
 import { Icon } from "@/components/Icon";
 import { Facts, usePapers, Viewer, type Place } from "@/components/Papers";
 import { scrollToPaper } from "@/components/PaperView";
@@ -119,6 +120,8 @@ export default function TaskPage() {
             </div>
           )}
           {task && <Changes changes={task.changes} onShow={showSource} />}
+          {/* A new status means a new text, so start again */}
+          {task && !busy && task.changes.length > 0 && <Explain key={task.status} taskId={task.id} />}
           {task?.draft && (
             <Draft
               key={task.draft_version}

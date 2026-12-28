@@ -108,6 +108,10 @@ export const answerTask = (id: number, questionId: string, answer: string) =>
   call<Task>("POST", `/tasks/${id}/answer`, { question_id: questionId, answer });
 export const redoTask = (id: number) => call<Task>("POST", `/tasks/${id}/redo`);
 
+export const explainTask = (id: number, language: string) =>
+  call<{ language: string; text: string }>("GET", `/tasks/${id}/explain/${language}`);
+export const voiceUrl = (id: number, language: string) => `/api/tasks/${id}/explain/${language}/audio`;
+
 export const getPaper = (id: number) => call<Paper>("GET", `/documents/${id}`);
 export const saveFields = (id: number, values: Record<string, string>) =>
   call<Paper>("PATCH", `/documents/${id}/fields`, values);

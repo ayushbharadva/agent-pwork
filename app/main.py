@@ -5,6 +5,7 @@ Then open http://127.0.0.1:8000/docs
 """
 
 import logging
+import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -22,14 +23,14 @@ from sarvamai.core.api_error import ApiError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import accounts, agent, config, jobs, limits, pages, papers, storage
+from app import accounts, agent, config, jobs, limits, pages, papers, speaker, storage
 from app.answerer import answer_question
 from app.comparer import compare, percent, rupees
 from app.db import get_db, get_sessions
 from app.drafter import Email, draft_email
 from app.embedder import Embed, as_question, get_embedder
 from app.mailbox import Reply
-from app.models import Chunk, Document, Task, User
+from app.models import Chunk, Document, Spoken, Task, User
 from app.sarvam import get_client
 from app.search import search
 
@@ -172,6 +173,11 @@ class TaskOut(BaseModel):
     sent_at: datetime | None  # the newest email that went out
     follow_up_at: datetime | None  # when the agent looks for a reply
     reply: Reply | None
+
+
+class SpokenOut(BaseModel):
+    language: str
+    text: str
 
 
 class TaskRow(BaseModel):
@@ -445,6 +451,49 @@ def list_tasks(db: Database, owner: Owner, graph: Graph) -> list[TaskRow]:
 def get_task(task_id: int, db: Database, owner: Owner, graph: Graph) -> TaskOut:
     """See how far the agent is."""
     return show_task(db, find_task(db, owner, task_id), graph)
+
+
+def explain_task(task_id: int, language: str, db: Database, owner: Owner, graph: Graph, sarvam: Sarvam) -> Spoken:
+    """The result in one language. Only a new translation counts for the daily limit."""
+    task = find_task(db, owner, task_id)
+    changes = agent.saved_state(graph, task_id).get("changes")
+    if language not in speaker.LANGUAGES or not changes:
+        raise HTTPException(404, "There is nothing to explain in this language yet.")
+    lines = speaker.sentences(changes, show_status(task, graph))
+    if not speaker.find(db, task_id, language, lines):
+        limits.use(db, owner, "request")
+    try:
+        return speaker.explain(db, sarvam, task_id, language, lines)
+    except SARVAM_ERRORS as error:
+        raise sarvam_failed("translate the result", error) from error
+
+
+Explained = Annotated[Spoken, Depends(explain_task)]
+
+
+@app.get("/tasks/{task_id}/explain/{language}")
+def explain(spoken: Explained) -> SpokenOut:
+    """What changed, in your language."""
+    return SpokenOut(language=spoken.language, text=spoken.text)
+
+
+@app.get("/tasks/{task_id}/explain/{language}/audio")
+def listen(spoken: Explained, request: Request, db: Database, owner: Owner, sarvam: Sarvam) -> Response:
+    """The same text, read aloud."""
+    if spoken.audio is None:
+        limits.use(db, owner, "request")
+    try:
+        audio = speaker.say(db, sarvam, spoken)
+    except SARVAM_ERRORS as error:
+        raise sarvam_failed("read the result aloud", error) from error
+    headers = {"Cache-Control": "private, no-cache", "Vary": "Cookie", "Accept-Ranges": "bytes"}
+    # Safari on an iPhone first asks for the first 2 bytes, and does not play when it gets everything.
+    part = re.fullmatch(r"bytes=(\d+)-(\d*)", request.headers.get("range", ""))
+    if not part or int(part[1]) >= len(audio):
+        return Response(audio, media_type="audio/mpeg", headers=headers)
+    first, last = int(part[1]), min(int(part[2] or len(audio)), len(audio) - 1)
+    headers["Content-Range"] = f"bytes {first}-{last}/{len(audio)}"
+    return Response(audio[first : last + 1], status_code=206, media_type="audio/mpeg", headers=headers)
 
 
 @app.post("/tasks/{task_id}/continue")

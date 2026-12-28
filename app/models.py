@@ -162,6 +162,20 @@ class Use(Base):
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
 
 
+class Spoken(Base):
+    """The result of a task in one language, as text and as a voice. Saved, so we pay for each only once."""
+
+    __tablename__ = "spoken"
+    __table_args__ = (UniqueConstraint("task_id", "language", "english"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"))
+    language: Mapped[str]  # such as "hi-IN"
+    english: Mapped[str]  # what we translated. When the result changes, this changes, and we translate again
+    text: Mapped[str]
+    audio: Mapped[bytes | None]  # an mp3. Empty until somebody listens
+
+
 class DocumentField(Base):
     """One fact read from a paper, such as the premium."""
 

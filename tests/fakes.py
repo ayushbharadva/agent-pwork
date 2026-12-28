@@ -1,5 +1,6 @@
 """A fake Sarvam and small helpers, so tests of the API and the agent cost nothing."""
 
+import base64
 import json
 import re
 import zlib
@@ -22,7 +23,8 @@ class FakeSarvam:
     """Gives the correct answers for our samples. A test can change how it behaves."""
 
     def __init__(self):
-        self.doc_ai = self.chat = self.decisions = self
+        self.doc_ai = self.chat = self.decisions = self.text = self.text_to_speech = self
+        self.translated, self.voices_made, self.wrong_numbers_from = [], 0, ()
         self.confidence, self.status, self.reply = 0.99, "completed", MOTOR_EMAIL
         self.papers_read = self.texts_read = self.texts_checked = self.texts_written = 0
         self.parse_status = "completed"
@@ -61,6 +63,15 @@ class FakeSarvam:
         self.texts_written += 1
         message = SimpleNamespace(content=json.dumps(self.reply))
         return SimpleNamespace(choices=[SimpleNamespace(message=message)])
+
+    def translate(self, input, target_language_code, model, **_):
+        self.translated.append((target_language_code, model))
+        text = input.replace("1,400", "4,100") if model in self.wrong_numbers_from else input
+        return SimpleNamespace(translated_text=f"[{target_language_code}] {text}")
+
+    def convert(self, text, language_code, **_):
+        self.voices_made += 1
+        return SimpleNamespace(audios=[base64.b64encode(f"mp3 of {text}".encode()).decode()])
 
 
 def fake_embed(texts):

@@ -43,6 +43,9 @@ flowchart TB
 - **It takes a PDF or a photo**, and shows the page behind every number.
 - **It sends the email once**, even if the server crashes in the middle.
 - **You can also reject the email.** Then nothing is sent.
+- **It explains the result in 10 Indian languages**, and reads it aloud: Hindi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Punjabi, Tamil and Telugu.
+
+![The result in Gujarati, with a button to listen to it](docs/language.png)
 
 | It asks when it is not sure | You approve the exact email |
 |---|---|
@@ -56,6 +59,8 @@ flowchart TB
 | **Sarvam 105B** | Writes the email, and answers questions about your papers | [`app/drafter.py`](app/drafter.py), [`app/answerer.py`](app/answerer.py) |
 | **Sarvam Prism** | Gives the probability that a letter tries to trick the AI. Code applies the limit | [`app/safety.py`](app/safety.py) |
 | **Token Factory** (EmbeddingGemma 2) | Finds the right old paper by meaning | [`app/embedder.py`](app/embedder.py) |
+| **Sarvam Translate**, with Mayura as the spare | Tells you the result in your language. Code checks that no number changed | [`app/speaker.py`](app/speaker.py) |
+| **Bulbul** | Reads it aloud | [`app/speaker.py`](app/speaker.py) |
 
 **Python does the maths, not the AI.** A model can get a subtraction wrong. Code cannot. Code also checks every number in the email before you see it.
 
@@ -73,7 +78,7 @@ flowchart TB
 | Normal letters let through | 42 of 42 |
 | Emails sent without approval | **0** of 27 tries |
 
-We wrote these papers ourselves, so real letters can still surprise us. There are also 286 automatic tests, which run on every push.
+We wrote these papers ourselves, so real letters can still surprise us. There are also 303 automatic tests, which run on every push.
 
 ## Run it yourself
 
@@ -104,6 +109,7 @@ docker compose up -d --wait --build
 - Upload [`samples/motor_new.pdf`](samples/motor_new.pdf), the renewal letter.
 - Check the marked fact, and press "This is right, go on".
 - When it asks for last year's paper, upload [`samples/motor_old.pdf`](samples/motor_old.pdf).
+- Choose your language under "In your language", and press Listen.
 - Read the email and approve it. It lands in a test inbox at http://127.0.0.1:8025. No real company gets anything.
 - Then upload [`samples/motor_trick.pdf`](samples/motor_trick.pdf). It hides an order for the AI, and the agent blocks it.
 
@@ -115,9 +121,10 @@ One run costs about ₹2 to ₹3 of Sarvam credit. To stop the app, run `docker 
 flowchart LR
     U(["You"]) --> WEB["Web app<br/>Next.js"] --> API["API<br/>FastAPI"]
     API -- "adds a job" --> Q["Queue<br/>Redis, Celery"] --> W["Agent<br/>LangGraph"]
-    W --> S["Sarvam AI<br/>Document AI, Prism, 105B"]
+    W --> S["Sarvam AI<br/>Document AI, Prism, 105B<br/>Translate, Bulbul"]
     W <--> DB[("PostgreSQL<br/>+ pgvector")]
     API <--> DB
+    API -- "your language" --> S
     W -- "only with an approval" --> M["Tool server<br/>MCP"] --> MAIL["Test inbox"]
 ```
 
