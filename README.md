@@ -6,7 +6,7 @@
 
 No account and no renewal letter? Press **"Try it now"**. It opens a real run with two made-up papers.
 
-[![The first screen of pwork: last year's policy and this year's letter side by side, with the two lines that changed](web/app/opengraph-image.png)](https://pwork.site)
+[![The first screen of pwork. It says: Pay ₹9,200. Or ask why. Beside it, a renewal letter comes out of its envelope](web/app/opengraph-image.png)](https://pwork.site)
 
 Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: an agent that gets an everyday task done for you.
 

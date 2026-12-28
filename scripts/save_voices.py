@@ -16,7 +16,7 @@ from app.samples import readings
 from app.sarvam import get_client
 
 VOICES = Path("web/public/voices")
-TEXTS = Path("web/lib/told.json")
+TEXTS = Path("web/components/landing/told.json")
 
 if __name__ == "__main__":
     papers = {each["filename"]: {field["name"]: field["value"] for field in each["fields"]} for each in readings().values()}

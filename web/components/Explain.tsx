@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { explainTask, voiceUrl } from "@/lib/api";
 import { Icon } from "./Icon";
 
 // Each name in its own script, so you find yours without reading English.
-const LANGUAGES = [
+export const LANGUAGES = [
   ["hi-IN", "हिन्दी", "Hindi"],
   ["bn-IN", "বাংলা", "Bengali"],
   ["gu-IN", "ગુજરાતી", "Gujarati"],
@@ -18,17 +19,10 @@ const LANGUAGES = [
   ["en-IN", "English", "English"],
 ];
 
-type Props = {
-  load: (language: string) => Promise<string>;
-  voice: (language: string) => string; // the address of the mp3
-  first?: string; // a language that is already open, with its text
-  firstText?: string;
-};
-
 /** The result in your language, to read or to hear. Nothing is translated before you choose. */
-export function Explain({ load, voice: voiceUrl, first = "", firstText = "" }: Props) {
-  const [language, setLanguage] = useState(first);
-  const [text, setText] = useState(firstText);
+export function Explain({ taskId }: { taskId: number }) {
+  const [language, setLanguage] = useState("");
+  const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [voice, setVoice] = useState<"off" | "loading" | "on">("off");
   const audio = useRef<HTMLAudioElement>(null);
@@ -44,8 +38,8 @@ export function Explain({ load, voice: voiceUrl, first = "", firstText = "" }: P
     setError("");
     setVoice("off");
     try {
-      const result = await load(code);
-      if (newest.current === code) setText(result);
+      const result = await explainTask(taskId, code);
+      if (newest.current === code) setText(result.text);
     } catch (problem) {
       if (newest.current === code) setError((problem as Error).message);
     }
@@ -57,7 +51,7 @@ export function Explain({ load, voice: voiceUrl, first = "", firstText = "" }: P
     if (voice !== "off") return player.pause();
     setError("");
     setVoice("loading");
-    const url = voiceUrl(language);
+    const url = voiceUrl(taskId, language);
     if (player.getAttribute("src") !== url) player.src = url;
     player.currentTime = 0;
     player.play().catch((problem: Error) => {
@@ -69,7 +63,9 @@ export function Explain({ load, voice: voiceUrl, first = "", firstText = "" }: P
   }
 
   return (
-    <div className="card explain">
+    <section className="explain">
+      <h2>In your language</h2>
+      <div className="card">
         <div className="languages">
           {LANGUAGES.map(([code, name, english]) => (
             <button key={code} lang={code} title={english} aria-pressed={code === language} onClick={() => choose(code)}>
@@ -91,6 +87,7 @@ export function Explain({ load, voice: voiceUrl, first = "", firstText = "" }: P
           </div>
         )}
         <audio ref={audio} preload="none" onPlaying={() => setVoice("on")} onPause={() => setVoice("off")} onEnded={() => setVoice("off")} />
-    </div>
+      </div>
+    </section>
   );
 }

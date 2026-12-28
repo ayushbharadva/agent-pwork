@@ -24,7 +24,7 @@ export function Try() {
 
   return (
     <>
-      <button className="go try" disabled={busy} onClick={start}>{busy ? "Opening the letter…" : "Try it now"}</button>
+      <button className="ink-button" disabled={busy} onClick={start}>{busy ? "Opening the letter…" : "Try it now"}</button>
       {error && <p className="error" role="alert">{error}</p>}
     </>
   );
