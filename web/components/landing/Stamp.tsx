@@ -17,6 +17,10 @@ export function Stamp() {
   const sent = phase === "sent";
 
   useEffect(() => () => clearTimeout(timer.current), []);
+  useEffect(() => { // on a phone the page moved down to the letter: come back to the headline
+    const say = bench.current!.previousElementSibling!;
+    if (sent && say.getBoundingClientRect().top < 64) say.scrollIntoView({ behavior: wantsCalm() ? "auto" : "smooth" });
+  }, [sent]);
 
   function press() {
     if (phase !== "wait") return;

@@ -174,6 +174,7 @@
 .desk-field::before { content: ""; position: absolute; inset: 0 0 auto; height: 9vw; background: var(--page); clip-path: polygon(0 0, 100% 0, 52% 94%, 50% 100%, 48% 94%); }
 .sign { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 5vw; align-items: center; min-height: max(100svh, 860px); padding-block: calc(9vw + 40px) 70px; }
 .sign .ink-button { margin-top: 32px; }
+.sign .say { scroll-margin-top: 96px; }
 .bench { --w: min(33vw, 420px, 88vw); position: relative; justify-self: center; width: var(--w); height: calc(var(--w) * 1.42); perspective: 1500px; }
 .parcel { position: absolute; inset: 0; transform-style: preserve-3d; transition: translate 0.8s cubic-bezier(0.6, 0, 0.8, 0.4), rotate 0.8s ease-in; }
 .mail-sheet { rotate: 2deg; box-shadow: 0 30px 50px -30px #2d1c0799; transition: rotate 0.6s, translate 0.8s var(--out), scale 0.6s, box-shadow 0.3s; }
@@ -200,7 +201,7 @@
 .sign:not([data-phase="wait"], [data-phase="press"]) .approved { opacity: 0.92; }
 .sign[data-phase="press"] .mail-sheet { translate: 0 3px; transition-duration: 0.1s; transition-delay: 0.26s; }
 .sign:is([data-phase="fold"], [data-phase="in"], [data-phase="go"], [data-phase="sent"]) { & .f1 { transform: rotateX(-176deg); } & .f3 { transform: rotateX(177deg); } & .mail-sheet { rotate: 0deg; scale: 0.94; box-shadow: none; } & .post { opacity: 1; translate: 0 0; } }
-.sign:is([data-phase="fold"], [data-phase="in"], [data-phase="go"], [data-phase="sent"]) .f2 { visibility: visible; }
+.sign:is([data-phase="fold"], [data-phase="in"], [data-phase="go"]) .f2 { visibility: visible; }
 .sign:is([data-phase="in"], [data-phase="go"], [data-phase="sent"]) .mail-sheet { translate: 0 calc(var(--w) * 0.42); scale: 0.9; }
 .sign:is([data-phase="go"], [data-phase="sent"]) .parcel { translate: 90vw -60vh; rotate: 22deg; }
 .sign[data-phase="sent"] .parcel { visibility: hidden; }
