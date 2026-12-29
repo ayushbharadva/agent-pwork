@@ -6,6 +6,8 @@
 
 No account and no renewal letter? Press **"Try it now"**. It opens a real run with two made-up papers.
 
+**[Watch the demo, 2 minutes](https://pwork.site/demo.mp4)**: the problem, how pwork solves it, and a real run. With sound and captions.
+
 [![The first screen of pwork. It says: Pay ₹9,200. Or ask why. Beside it, a renewal letter comes out of its envelope](web/app/opengraph-image.png)](https://pwork.site)
 
 Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon, track **Stop Procrastinating**: an agent that gets an everyday task done for you.
@@ -14,7 +16,7 @@ Built with [Sarvam AI](https://www.sarvam.ai) for the Sarvam Year-End Hackathon,
 
 ![Demo: choose a letter, check one fact, see what changed, read it in Hindi and Tamil, approve the email](docs/demo.gif)
 
-One real run on the public link, from the letter to the sent email. Only the waiting is sped up. You can also [download it as a sharper video](https://github.com/ayushbharadva/agent-pwork/raw/main/docs/demo.mp4).
+One real run on the public link, from the letter to the sent email. Only the waiting is sped up.
 
 ## The problem
 
