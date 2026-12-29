@@ -167,8 +167,11 @@ uv run --env-file .env python -m scripts.score
 
 ## What is next
 
-- A public link, with HTTPS and limits per person. The setup is ready in [`server/`](server).
-- The explanation and the email in Indian languages.
-- More papers: warranty claims and electricity bills.
+- **Real letters.** So far, all test papers are made up. Next come real renewals, with permission and with the names hidden.
+- **More than the price.** Today it compares the premium and the discount. It should also notice when the insurer lowers what you are covered for.
+- **A profile.** Save your language, and delete your account and papers. A privacy page too.
+- **Real emails.** Today they go to a test inbox.
+- **The email in Indian languages.** The explanation already is.
+- **More papers**, such as warranty claims and electricity bills.
 
 All papers, names and companies in this project are made up.
